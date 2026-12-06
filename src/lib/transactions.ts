@@ -40,11 +40,19 @@ export function readCategories(owner: string, signal: AbortSignal) {
 
 export async function readLedger(signal: AbortSignal) {
   const owner = await getOwner();
-  const [entries, categories] = await Promise.all([
+  const db = getSupabase();
+  const asOf = new Date().toISOString();
+  const [entries, categories, accounts, balances] = await Promise.all([
     readEntries(owner, signal),
     readCategories(owner, signal),
+    pages<{ id: string; name: string; account_type: string; archived: boolean }>((a,b) =>
+      db.from("financial_accounts").select("id,name,account_type,archived").eq("user_id", owner)
+        .order("name").order("id").range(a,b).abortSignal(signal)),
+    pages<{ account_id: string; balance_paise: string }>((a,b) =>
+      db.rpc("account_balances_at", { as_of: asOf }).order("account_id").range(a,b).abortSignal(signal)),
   ]);
-  return { owner, entries, categories };
+  const byAccount = new Map(balances.map(row => [row.account_id, row.balance_paise]));
+  return { owner, entries, categories, accounts: accounts.map(account => ({ ...account, balance: byAccount.get(account.id) })) };
 }
 
 export async function addCategory(owner: string, name: string) {

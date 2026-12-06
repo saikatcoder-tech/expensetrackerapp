@@ -84,7 +84,15 @@ test("migrate an existing ledger and exercise it as two authenticated owners", a
   await q("insert into ai_messages(conversation_id,role,content) values($1,'user','Dummy message')",[chat]);
   await q("update user_preferences set save_ai_history=false");
   await assert.rejects(q("insert into ai_messages(conversation_id,role,content) values($1,'user','Disabled')",[chat]),{code:"42501"});
+  await q("insert into monthly_budgets(month_start,limit_paise) values('2024-02-01',15000)");
+  const cloudTables = ["transactions","financial_accounts","categories","monthly_budgets","savings_goals"];
+  const snapshot = async () => Promise.all(cloudTables.map(async table =>
+    (await q(`select to_jsonb(r) as record from public.${table} r order by to_jsonb(r)::text`)).rows));
+  const original = await snapshot();
+  assert.ok(original.every(rows => rows.length > 0));
   await user(b);
+  // Unfiltered client reads must not expose the first session's rows.
+  assert.deepEqual(await snapshot(), cloudTables.map(() => []));
   const bcat = await id("insert into categories(name) values('Other')");
   // Existing mobile clients can still create an entry without a title, time or account.
   await q("insert into transactions(kind,amount_paise,category_id,occurred_on) values('expense',1,$1,'2024-01-01')",[bcat]);
@@ -107,4 +115,6 @@ test("migrate an existing ledger and exercise it as two authenticated owners", a
   await db.exec("reset role; set role anon");
   await assert.rejects(q("select * from financial_summary()"),{code:"42501"});
   await assert.rejects(q("select * from public.financial_accounts"),{code:"42501"});
+  await user(a);
+  assert.deepEqual(await snapshot(), original);
 });

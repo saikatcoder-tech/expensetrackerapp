@@ -46,7 +46,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <Screen bottomInset title={registering ? "Create account" : "Welcome back"} subtitle={registering ? "Start your personal Pocket Ledger." : "Sign in to Pocket Ledger."}>
+    <Screen bottomInset title={registering ? "Create account" : "Welcome back"} subtitle={registering ? "One private ledger, available on your devices." : "Sign in to restore your cloud ledger."}>
       <View style={{ gap: layout.gap, padding: layout.inset, borderRadius: layout.cardRadius, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1 }}>
         <Field label="Email address" placeholder="you@example.com" autoComplete="email" keyboardType="email-address"
           editable={!busy} value={email} onChangeText={setEmail} />
@@ -58,6 +58,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         {error || notice ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
           className="rounded-xl p-3" style={{ color: error ? colors.expenseText : colors.incomeText, backgroundColor: error ? colors.expenseWash : colors.incomeWash }}>{error || notice}</Text> : null}
         <AuthButton label={registering ? "Create account" : "Sign in"} busy={busy} onPress={submit} />
+        {!registering && <Pressable accessibilityRole="link" disabled={busy} onPress={() => router.push("/reset-password")}
+          className="min-h-12 items-center justify-center"><Text style={{ color: colors.secondary }}>Forgot password?</Text></Pressable>}
       </View>
       <Pressable disabled={busy} accessibilityRole="link" className="min-h-12 items-center justify-center"
         onPress={() => router.replace(registering ? "./login" : "./register")}>

@@ -37,6 +37,7 @@ function AppNavigation() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="login" />
           <Stack.Screen name="register" />
+          <Stack.Screen name="reset-password" />
         </Stack.Protected>
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="(ledger)" />

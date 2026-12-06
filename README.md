@@ -74,9 +74,30 @@ Enable the Email provider and allow new signups in Supabase Authentication.
 If confirmation is enabled, configure the project's Site URL to a reachable
 confirmation landing page. No in-app email callback is required: after email
 verification the user signs in manually. Both environment variables are
-required. Android sessions persist in AsyncStorage and refresh in the foreground.
+required. Android sessions refresh in the foreground. Session payloads are encrypted
+with AES-GCM; only ciphertext is kept in AsyncStorage and the per-storage-key secret
+is held in Expo SecureStore (Android Keystore / iOS Keychain). A prior AsyncStorage
+session is migrated on first read. Web uses Supabase's browser storage; use HTTPS
+and sign out on shared browsers.
 The ledger is protected by Expo Router; database access is separately protected
 by RLS. Signing out ends the session on this device.
+
+**One-time password recovery setup:** In Supabase **Authentication → Email Templates
+→ Reset Password**, include `{{ .Token }}` in the email body (for example,
+`Your Pocket Ledger recovery code is {{ .Token }}.`). Use the code instead of
+the default confirmation link for this flow. Do not change the registration
+template. The signed-out **Forgot password?** screen requests and verifies the
+code, then sets a new password in a separate, memory-only session. This works
+in Expo Go without a custom redirect URL. Email delivery and expiry are controlled
+by your Supabase Auth/SMTP configuration.
+
+**Restore on another phone:** Use the same Supabase project, sign in with the same
+identity, then open Accounts and **Refresh cloud data**. Accounts requires the
+reviewed Phase 3 migration; it reads account records and exact server balances.
+Transactions, categories, monthly budgets and goals are fetched from Supabase on
+their respective screens. The Accounts timestamp represents the last successful
+read, not a background backup. Writes require a connection; an unsaved form is
+not a backup. Signing out or reinstalling does not delete financial records.
 
 ### Database migration (review before applying)
 

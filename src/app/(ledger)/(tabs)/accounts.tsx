@@ -6,7 +6,7 @@ import { Field } from "@/components/field";
 import { LedgerAction } from "@/components/ledger-action";
 import { TransactionEditor } from "@/components/transaction-editor";
 import { usePalette } from "@/hooks/use-palette";
-import { formatINR } from "@/lib/currency";
+import { formatExactINR, formatINR } from "@/lib/currency";
 import { filterEntries, validDate, type LedgerEntry } from "@/lib/ledger-input";
 import { deleteEntry, onTransactionChange, readLedger } from "@/lib/transactions";
 import { useFocusEffect } from "expo-router";
@@ -25,19 +25,24 @@ export default function Accounts() {
   const [to, setTo] = useState("");
   const [limit, setLimit] = useState(30);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSync, setLastSync] = useState<Date>();
   const active = useRef<AbortController | null>(null);
   const load = useCallback(() => {
     active.current?.abort();
     const request = new AbortController();
     active.current = request;
+    setRefreshing(true);
+    setError("");
     readLedger(request.signal).then(result => {
       if (!request.signal.aborted) {
         setLedger(result);
+        setLastSync(new Date());
         setError("");
       }
     }).catch((cause: unknown) => {
       if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load transactions.");
-    });
+    }).finally(() => { if (!request.signal.aborted) setRefreshing(false); });
   }, []);
   useFocusEffect(useCallback(() => {
     load();
@@ -88,6 +93,16 @@ export default function Accounts() {
           <LedgerAction label={deleting ? "Deleting..." : "Confirm delete"} disabled={deleting} onPress={confirmDelete} />
           <LedgerAction label="Keep transaction" disabled={deleting} onPress={() => { setRemove(null); setError(""); }} />
         </Panel> : <>
+          <Panel title="Cloud accounts">
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.secondary }}>{refreshing ? "Refreshing from Supabase..." :
+              `${error ? "Refresh failed. Showing data from" : "Last refreshed"} ${lastSync?.toLocaleTimeString()}`}</Text>
+            {ledger.accounts.map(account => <View key={account.id} className="gap-1 border-t pt-3" style={{ borderColor: colors.line }}>
+              <Text className="font-semibold" style={ink}>{account.name}{account.archived ? " (archived)" : ""}</Text>
+              <Text style={{ color: colors.secondary }}>{account.account_type} · {account.balance === undefined ? "No balance at this time" : formatExactINR(account.balance)}</Text>
+            </View>)}
+            {!ledger.accounts.length && <Text style={{ color: colors.secondary }}>No accounts saved to this ledger yet.</Text>}
+            <LedgerAction label="Refresh cloud data" disabled={refreshing} onPress={load} />
+          </Panel>
           <Panel title="Personal ledger">
             {balance?.error ? <Text accessibilityRole="alert" style={ink}>{balance.error}</Text> :
               <Text className="text-2xl font-bold" style={ink}>{balance?.value}</Text>}
