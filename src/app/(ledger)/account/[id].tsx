@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, SectionList, Text, View } from "react-native";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
-import { AccountCard, AccountFlow } from "@/components/account-card";
+import { AccountCard } from "@/components/account-card";
 import { AccountEditor } from "@/components/account-editor";
-import { ActivityRow, activityDayLabel } from "@/components/activity-row";
+import { ActivityRow, RowSeparator, SectionHeader } from "@/components/activity-row";
+import { FlowCard } from "@/components/balance-hero";
 import { FeedDetail } from "@/components/feed-detail";
 import { LedgerAction } from "@/components/ledger-action";
 import { LedgerNotice, useLedgerNotice } from "@/components/ledger-notice";
@@ -69,43 +70,42 @@ function AccountMonth({id,month,change}: {id:string;month:string;change:(value:s
         saved={()=>{show("Account updated.");choose("history");}}/> :
         <Panel title={management[mode].title}>
           <Text style={{color:c.secondary}}>{management[mode].detail}</Text>
-          {actionError && <Text accessibilityRole="alert" style={{color:c.expenseText}}>{actionError}</Text>}
+          {actionError ? <Text accessibilityRole="alert" style={{color:c.expenseText}}>{actionError}</Text> : null}
           {mode==="delete" && !account.archived && <LedgerAction label="Archive instead" disabled={busy} onPress={()=>choose("archive")}/>}
-          <LedgerAction label={busy ? "Saving…" : `Confirm ${mode}`} disabled={busy} onPress={()=>confirm(mode)}/>
+          <LedgerAction label={busy ? "Saving…" : `Confirm ${mode}`} tone={mode==="delete"?"danger":undefined} disabled={busy} onPress={()=>confirm(mode)}/>
           <LedgerAction label="Cancel" disabled={busy} onPress={()=>choose("history")}/>
         </Panel>}
     </Screen>;
   }
 
   return <>
-    <Screen title={account?.name ?? "Account"} header="back" onBack={close} renderList={(heading,inset)=>
+    <Screen title={account?.name ?? "Account"} header="back" onBack={close} renderList={(heading,inset,clearance)=>
       <SectionList sections={account ? sections : []} keyExtractor={row=>row.key} ListHeaderComponent={heading}
-        stickySectionHeadersEnabled={false} style={{flex:1}}
-        contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,padding:inset,paddingBottom:24}}
+        stickySectionHeadersEnabled={false} ItemSeparatorComponent={RowSeparator} style={{flex:1}}
+        contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,paddingHorizontal:inset,paddingTop:inset,paddingBottom:clearance}}
         refreshControl={<RefreshControl refreshing={!!data && refreshing} onRefresh={refresh} tintColor={c.ink} colors={[c.ink]}/>}
-        renderSectionHeader={({section})=><Text accessibilityRole="header" style={{color:c.secondary,fontFamily:font.strong,paddingVertical:12}}>
-          {activityDayLabel.format(new Date(section.title))}</Text>}
+        renderSectionHeader={({section})=><SectionHeader day={section.title}/>}
         renderItem={({item})=><ActivityRow row={item} accountId={id} open={()=>setDetail(item)}/>}
-        ListEmptyComponent={account && !error ? <Text style={{color:c.secondary,paddingVertical:16}}>No activity for this month.</Text> : undefined}
+        ListEmptyComponent={account && !error ? <Text style={{color:c.secondary,paddingVertical:32,textAlign:"center"}}>No activity for this month.</Text> : undefined}
       />}>
       <LedgerNotice/>
-      {error && <Text accessibilityRole="alert" style={{color:c.expenseText}}>
+      {error ? <Text accessibilityRole="alert" style={{color:c.expenseText}}>
         {account ? "Refresh failed. Showing previously loaded figures. " : "Could not load account. "}{error}
-      </Text>}
+      </Text> : null}
       {account ? <>
         <AccountCard account={account}/>
         {account.account_type !== "unassigned" && <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
-          <LedgerAction label="Edit account" onPress={()=>choose("edit")}/>
-          <LedgerAction label={account.archived?"Restore":"Archive"} onPress={()=>choose(account.archived?"restore":"archive")}/>
-          <LedgerAction label="Delete account" onPress={()=>choose("delete")}/>
+          <LedgerAction label="Edit account" icon="edit" onPress={()=>choose("edit")}/>
+          <LedgerAction label={account.archived?"Restore":"Archive"} icon={account.archived?"restore":"archive"} onPress={()=>choose(account.archived?"restore":"archive")}/>
+          <LedgerAction label="Delete account" icon="trash" tone="danger" onPress={()=>choose("delete")}/>
         </View>}
       </> : !error && <Text style={{color:c.secondary}} accessibilityLiveRegion="polite">
         {data ? "This account is no longer available." : "Loading account…"}
       </Text>}
       {(!data || account) && <MonthSelector month={month} change={change}/>}
-      {account && <AccountFlow income={account.income} expense={account.expense} monthly/>}
+      {account && <FlowCard income={account.income} expense={account.expense}/>}
       <View style={{flexDirection:"row",alignItems:"center"}}>
-        {account && <Text accessibilityRole="header" style={{flex:1,color:c.ink,fontFamily:font.strong,fontSize:18}}>Transactions</Text>}
+        {account && <Text accessibilityRole="header" style={{flex:1,color:c.ink,fontFamily:font.strong,fontSize:18,letterSpacing:-0.4}}>Transactions</Text>}
         <ToolButton label="Refresh account" icon="refresh" press={refresh}/>
       </View>
     </Screen>

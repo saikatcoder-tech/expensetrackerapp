@@ -4,6 +4,7 @@ import { Screen, returnToLedger } from "@/components/screen";
 import { CategoryLoader } from "@/components/category-loader";
 import { TransactionEditor } from "@/components/transaction-editor";
 import { useLedgerNotice } from "@/components/ledger-notice";
+import { haptic } from "@/lib/haptics";
 
 export default function AddTransaction() {
   const navigation = useNavigation();
@@ -12,6 +13,7 @@ export default function AddTransaction() {
   usePreventRemove(busy,()=>{});
   useEffect(()=>{
     if(saved && !busy && navigation.isFocused()) {
+      haptic("success");
       show("Entry saved.");
       returnToLedger();
     }

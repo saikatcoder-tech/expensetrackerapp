@@ -100,7 +100,7 @@ export function AccountEditor({ account, cancel, saved, onBusy }: {
         <Text style={{color:c.ink,fontFamily:font.strong}}>{item.name}</Text>
       </TouchableOpacity>;
     })}</View>
-    {error && <Text accessibilityRole="alert" style={{color:c.expenseText}}>{error}</Text>}
+    {error ? <Text accessibilityRole="alert" style={{color:c.expenseText}}>{error}</Text> : null}
     <AuthButton label="Save account" busy={busy} onPress={submit}/>
     <LedgerAction label="Cancel" disabled={busy} onPress={cancel}/>
   </Panel>;

@@ -85,10 +85,32 @@ for its total. Current-month totals run through today; past months are complete.
 Savings goals span months: set a target, optional deadline and the total already
 saved. Updating progress does not create a transaction or change your balance.
 
+## Visual system
+
+The interface uses a restrained glassmorphism style. All colours, glass fills and gradients live in
+[`src/theme/tokens.ts`](./src/theme/tokens.ts) for both themes; nothing is hard-coded in screens.
+
+- **Backdrop:** a static soft gradient (lavender, pastel blue, champagne, mint) sits behind every screen.
+- **Glass:** [`glass.tsx`](./src/components/glass.tsx) provides translucent surfaces with thin borders. Real blur
+  (`expo-blur`) is used only where content scrolls underneath: the floating navigation and the AI button. It runs on
+  iOS, the web and Android 12+. Older Android devices fall back to a denser translucent fill, so text stays legible.
+  Cards sit on a flat gradient, so they use no blur.
+- **Navigation and AI button:** the tab bar is a floating pill with a raised plus button, rendered beside the screens
+  rather than inside their layout. The AI button is an absolutely positioned overlay, so it takes no layout space.
+  Both hide while the keyboard is open. Lists on the primary tabs end above them.
+- **Haptics and motion:** `expo-haptics` gives light feedback on navigation, selection and a successful save.
+  Press animations use the built-in `Animated` API and are skipped when the device requests reduced motion.
+- **Categories:** icons and pastel tones come from the category name (`src/theme/category-style.ts`); they are
+  presentational only and nothing is stored.
+
+If Android blur ever misbehaves on a particular device, set `blur` to `false` on the two `GlassSurface` uses in
+`floating-nav.tsx` and `assistant-fab.tsx` to use the translucent fallback everywhere.
+
 ## Project layout
 
 - `src/app`: Protected ledger stack with Dashboard and Accounts tabs, transaction modal and menu destinations.
-- `src/components`: Reusable screen frame and note card.
+- `src/components`: Screen frame, glass surfaces, floating navigation, account cards, transaction editor parts.
+- `src/theme`: Colour, glass and typography tokens, plus category icon styling.
 - `src/hooks`: Shared system-theme palette.
 - `src/lib`: Indian-number currency formatting (amounts in integer paise)
   and the Supabase client factory.

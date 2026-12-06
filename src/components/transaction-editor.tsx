@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { randomUUID } from "expo-crypto";
 import { AuthButton } from "@/components/auth-button";
+import { AmountEntry, Choice, GroupedRows, GroupInput, Picker, Segmented, TextButton, type EntryKind } from "@/components/editor-parts";
 import { Field } from "@/components/field";
+import { GlassSurface } from "@/components/glass";
 import { LedgerAction } from "@/components/ledger-action";
-import { Panel } from "@/components/dashboard-panel";
-import { Icon, type IconName } from "@/components/icon";
 import { usePalette } from "@/hooks/use-palette";
 import { ledgerTimestamp, parseAmount, transferAccounts, type LedgerEntry } from "@/lib/ledger-input";
 import { addCategory, addQuickAccount, changeTransfer, createTransfer, saveEntry, unassignedAccount, type Category } from "@/lib/transactions";
@@ -15,46 +15,9 @@ import { indiaStamp, type AccountLabel, type Posting, type Transfer } from "@/li
 import { rupeeInput } from "@/lib/planning-math";
 import { font } from "@/theme/tokens";
 
-type Kind = LedgerEntry["kind"] | "transfer";
+type Kind = EntryKind;
 type Account = AccountLabel;
 const accountTypes = ["cash", "bank", "wallet", "credit", "other"] as const;
-const kindLabel = { expense: "Expense", income: "Income", transfer: "Transfer" };
-
-function Choice({ label, icon, selected, onPress, disabled }: {
-  label: string; icon?: IconName; selected?: boolean; onPress: () => void; disabled: boolean;
-}) {
-  const c = usePalette();
-  return <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled}
-    onPress={onPress} activeOpacity={0.7} style={{ flexDirection:"row",alignItems:"center",gap:6,minHeight:44,paddingHorizontal:10,
-      borderWidth:1,borderColor:selected?c.ink:c.line,borderRadius:12,backgroundColor:selected?c.tint:c.surface }}>
-    {icon && <Icon name={icon} size={15} color={c.ink}/>}
-    <Text style={{ color:c.ink,fontFamily:font.strong,flexShrink:1 }}>{label}</Text>
-  </TouchableOpacity>;
-}
-
-function Picker({ label, selected, choices, disabled, select, children, expanded = false }: {
-  label:string; selected:string; choices:{id:string;name:string}[]; disabled:boolean;
-  select:(id:string)=>void; children?:ReactNode; expanded?:boolean;
-}) {
-  const c = usePalette();
-  const [open,setOpen] = useState(expanded);
-  const current = choices.find(item=>item.id===selected);
-  return <View style={{gap:8}}>
-    <Text style={{color:c.ink,fontFamily:font.strong}}>{label}</Text>
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${label}: ${current?.name ?? "Choose"}`}
-      accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={()=>setOpen(!open)}
-      style={{minHeight:48,paddingHorizontal:12,borderRadius:12,borderWidth:1,borderColor:c.line,
-        flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
-      <Text style={{color:current?c.ink:c.secondary,flexShrink:1}}>{current?.name ?? `Choose ${label.toLowerCase()}`}</Text>
-      <Icon name="next" size={16} color={c.secondary}/>
-    </TouchableOpacity>
-    {open && <>
-      <View className="flex-row flex-wrap gap-2">{choices.map(item=><Choice key={item.id} label={item.name} selected={selected===item.id}
-        icon={label==="Category"?"category":"wallet"} disabled={disabled} onPress={()=>{select(item.id);setOpen(false)}}/>)}</View>
-      {children}
-    </>}
-  </View>;
-}
 
 export function TransactionEditor({ owner, categories, entry, posting, transfer, accounts, draft, onCategory, onSaved, onCancel, onBusy, quick = false }: {
   owner: string; categories: Category[]; entry?: LedgerEntry; draft?: AssistantDraft; onCategory: (category: Category) => void;
@@ -65,6 +28,7 @@ export function TransactionEditor({ owner, categories, entry, posting, transfer,
   const initial = entry ?? posting;
   const editing = !!(initial || transfer);
   const [stamp] = useState(()=>indiaStamp(transfer?.transferred_at ?? new Date().toISOString()));
+  const [today] = useState(()=>indiaStamp(new Date().toISOString()).day);
   const key = `ledger:recent-account:${owner}`;
   const originalAmount = (initial ?? transfer)?.amount_paise;
   const [amount,setAmount] = useState(originalAmount !== undefined ? rupeeInput(originalAmount) : draft?.amount ?? "");
@@ -167,48 +131,60 @@ export function TransactionEditor({ owner, categories, entry, posting, transfer,
     finally { inFlight.current=false;setBusy(false);onBusy?.(false); }
   }
 
-  return <Panel title={draft?"Review assistant draft":editing?"Edit entry":"New entry"}>
-    {!transfer && <View className="flex-row flex-wrap gap-2">
-      {(quick ? ["expense","income","transfer"] as const : ["expense","income"] as const).map(value=>
-        <Choice key={value} label={kindLabel[value]} selected={value===kind}
-          disabled={busy || (!!attemptKind && (value==="transfer")!==(attemptKind==="transfer"))}
-          onPress={()=>{
-            setKind(value);setError("");setNewName("");setAddingAccount(undefined);
-            if (value==="transfer" && account===unassignedAccount) setAccount("");
-          }}/>)}
-    </View>}
-    <Field label="Amount (INR)" prominent keyboardType="decimal-pad" placeholder="0.00" editable={!busy} value={amount} onChangeText={setAmount}/>
-    {(quick || posting || !initial || transfer) && <Field label={kind==="transfer" || (!quick && !posting)?"Title (optional)":"Title"}
-      maxLength={120} editable={!busy} value={title} onChangeText={setTitle}/>}
-    {kind!=="transfer" && <Picker label="Category" selected={category} choices={categoryChoices} disabled={busy}
-      select={id=>{setCategory(id);setNewName("")}} expanded={!!draft?.suggestedName}>
-      <Field label="New category name" placeholder="e.g. Groceries" maxLength={60} editable={!busy} value={newName} onChangeText={setNewName}/>
-      <LedgerAction label="Add category" disabled={busy} onPress={()=>submit("category")}/>
-      {kind==="expense" && <LedgerAction label="Suggest category with AI" disabled={busy} onPress={()=>submit("suggest")}/>}
-    </Picker>}
-    {accounts && <Picker key={kind==="transfer"?"source":"account"} label={kind==="transfer"?"Source account":"Account"}
-      selected={selectedAccount} choices={sourceOptions} disabled={busy} select={id=>{setAccount(id);if(id===destination)setDestination("")}}>
-      {quick && <LedgerAction label="New account" disabled={busy} onPress={()=>setAddingAccount("source")}/>}
-    </Picker>}
-    {kind==="transfer" && <Picker label="Destination account" selected={destination}
-      choices={realAccounts.filter(a=>a.id!==selectedAccount)} disabled={busy} select={setDestination}>
-      {quick && <LedgerAction label="New destination account" disabled={busy} onPress={()=>setAddingAccount("destination")}/>}
-    </Picker>}
-    {addingAccount && <View className="gap-2">
-      <Field label="Account name" maxLength={80} value={accountName} editable={!busy} onChangeText={setAccountName}/>
-      <Text style={{color:colors.secondary}}>New accounts start at ₹0 and open on the entry date.</Text>
-      <View className="flex-row flex-wrap gap-2">{accountTypes.map(type=><Choice key={type} label={type} disabled={busy}
+  const titleLabel = kind==="transfer" || (!quick && !posting) ? "Title (optional)" : "Title";
+  const rows: ReactElement[] = [];
+  if (quick || posting || !initial || transfer) rows.push(<GroupInput key="title" label={titleLabel} maxLength={120} editable={!busy}
+    autoCapitalize="sentences" value={title} onChangeText={setTitle}/>);
+  if (kind!=="transfer") rows.push(<Picker key="category" label="Category" icon="category" selected={category} choices={categoryChoices} disabled={busy}
+    select={id=>{setCategory(id);setNewName("")}} expanded={!!draft?.suggestedName}>
+    <Field label="New category name" compact placeholder="New category, e.g. Groceries" maxLength={60} editable={!busy} value={newName} onChangeText={setNewName}/>
+    <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+      <LedgerAction label="Add category" icon="plus" disabled={busy} onPress={()=>submit("category")}/>
+      {kind==="expense" && <LedgerAction label="Suggest with AI" icon="assistant" disabled={busy} onPress={()=>submit("suggest")}/>}
+    </View>
+  </Picker>);
+  if (accounts) rows.push(<Picker key={kind==="transfer"?"source":"account"} label={kind==="transfer"?"Source account":"Account"} icon="wallet"
+    selected={selectedAccount} choices={sourceOptions} disabled={busy} select={id=>{setAccount(id);if(id===destination)setDestination("")}}>
+    {quick && <View style={{flexDirection:"row"}}><LedgerAction label="New account" icon="plus" disabled={busy} onPress={()=>setAddingAccount("source")}/></View>}
+  </Picker>);
+  if (kind==="transfer") rows.push(<Picker key="destination" label="Destination account" icon="wallet" selected={destination}
+    choices={realAccounts.filter(a=>a.id!==selectedAccount)} disabled={busy} select={setDestination}>
+    {quick && <View style={{flexDirection:"row"}}><LedgerAction label="New destination account" icon="plus" disabled={busy} onPress={()=>setAddingAccount("destination")}/></View>}
+  </Picker>);
+
+  return <View style={{gap:18}}>
+    {(draft || editing) && <Text accessibilityRole="header" style={{textAlign:"center",color:colors.secondary,fontFamily:font.strong,fontSize:14}}>
+      {draft?"Review assistant draft":"Edit entry"}</Text>}
+    {!transfer && <Segmented options={quick ? ["expense","income","transfer"] : ["expense","income"]} value={kind}
+      isDisabled={value=>busy || (!!attemptKind && (value==="transfer")!==(attemptKind==="transfer"))}
+      onChange={value=>{
+        setKind(value);setError("");setNewName("");setAddingAccount(undefined);
+        if (value==="transfer" && account===unassignedAccount) setAccount("");
+      }}/>}
+    <AmountEntry kind={kind} autoFocus={quick && !editing} editable={!busy} value={amount} onChangeText={setAmount}/>
+    {rows.length>0 && <GlassSurface radius={24}><GroupedRows rows={rows}/></GlassSurface>}
+    {addingAccount && <GlassSurface radius={22} style={{padding:16,gap:12}}>
+      <Field label="Account name" compact placeholder="Account name" maxLength={80} value={accountName} editable={!busy} onChangeText={setAccountName}/>
+      <Text style={{color:colors.secondary,fontSize:13}}>New accounts start at ₹0 and open on the entry date.</Text>
+      <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{accountTypes.map(type=><Choice key={type} label={type} disabled={busy}
         selected={type===accountType} onPress={()=>setAccountType(type)}/>)}</View>
-      <LedgerAction label="Create account" disabled={busy} onPress={()=>submit("account")}/>
-      <LedgerAction label="Cancel account setup" disabled={busy} onPress={()=>setAddingAccount(undefined)}/>
-    </View>}
-    <LedgerAction label={`Date & time · ${day} ${time.slice(0,5)} IST`} disabled={busy} selected={timing} onPress={()=>setTiming(!timing)}/>
-    {timing && <><Field label="Date (YYYY-MM-DD)" maxLength={10} editable={!busy} value={day} onChangeText={setDay}/>
-      {(posting || !initial) && <Field label="Time (24-hour IST)" maxLength={15} editable={!busy} value={time} onChangeText={setTime}/>}</>}
-    <LedgerAction label={extra?"Hide description":"Description (optional)"} disabled={busy} selected={extra} onPress={()=>setExtra(!extra)}/>
-    {extra && <Field label="Description" multiline maxLength={500} editable={!busy} value={description} onChangeText={setDescription}/>}
-    {error ? <Text accessibilityRole="alert" style={{color:colors.expenseText}}>{error}</Text>:null}
+      <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+        <LedgerAction label="Create account" icon="plus" disabled={busy} onPress={()=>submit("account")}/>
+        <LedgerAction label="Cancel account setup" disabled={busy} onPress={()=>setAddingAccount(undefined)}/>
+      </View>
+    </GlassSurface>}
+    <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+      <LedgerAction label={`${day===today?"Today":day} · ${time.slice(0,5)}`} icon="calendar" disabled={busy} selected={timing} onPress={()=>setTiming(!timing)}/>
+      <LedgerAction label={extra?"Hide description":"Add description"} icon="note" disabled={busy} selected={extra} onPress={()=>setExtra(!extra)}/>
+    </View>
+    {timing && <GlassSurface radius={22} style={{padding:16,gap:12}}>
+      <Field label="Date (YYYY-MM-DD)" maxLength={10} editable={!busy} value={day} onChangeText={setDay}/>
+      {(posting || !initial) && <Field label="Time (24-hour IST)" maxLength={15} editable={!busy} value={time} onChangeText={setTime}/>}
+    </GlassSurface>}
+    {extra && <Field label="Description" compact multiline maxLength={500} editable={!busy} value={description} onChangeText={setDescription}/>}
+    {error ? <View style={{padding:12,borderRadius:14,backgroundColor:colors.expenseWash}}>
+      <Text accessibilityRole="alert" style={{color:colors.expenseText}}>{error}</Text></View>:null}
     <AuthButton label={draft?"Confirm and save transaction":kind==="transfer"?"Save transfer":"Save transaction"} busy={busy} onPress={()=>submit("save")}/>
-    <LedgerAction label="Cancel" disabled={busy} onPress={onCancel}/>
-  </Panel>;
+    <TextButton label="Cancel" disabled={busy} onPress={onCancel}/>
+  </View>;
 }

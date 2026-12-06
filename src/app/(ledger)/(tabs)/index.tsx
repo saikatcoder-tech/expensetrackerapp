@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import { RefreshControl, SectionList, Text, View } from "react-native";
 import { Screen } from "@/components/screen";
 import { Field } from "@/components/field";
-import { ActivityRow, activityDayLabel } from "@/components/activity-row";
+import { ActivityRow, RowSeparator, SectionHeader } from "@/components/activity-row";
+import { BalanceHero, FlowPair } from "@/components/balance-hero";
 import { LedgerAction } from "@/components/ledger-action";
 import { FeedDetail } from "@/components/feed-detail";
 import { MonthSelector, ToolButton } from "@/components/month-selector";
+import { Skeleton } from "@/components/skeleton";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { usePalette } from "@/hooks/use-palette";
 import { formatExactINR } from "@/lib/currency";
@@ -21,15 +23,14 @@ function MonthDashboard({month,change}:{month:string;change:(month:string)=>void
   const [kind,setKind]=useState<typeof kinds[number]>("all"),[detail,setDetail]=useState<FeedRow>();
   const sections=useMemo(()=>feedSections(data?.rows ?? [],search,kind),[data,search,kind]);
   return <>
-    <Screen title="Dashboard" header="dashboard" renderList={(header,inset)=>
+    <Screen title="Dashboard" header="dashboard" renderList={(header,inset,clearance)=>
       <SectionList sections={sections} keyExtractor={row=>row.key} ListHeaderComponent={header}
-        keyboardShouldPersistTaps="handled" stickySectionHeadersEnabled={false}
-        style={{flex:1}} contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,padding:inset,paddingBottom:24}}
+        keyboardShouldPersistTaps="handled" stickySectionHeadersEnabled={false} ItemSeparatorComponent={RowSeparator}
+        style={{flex:1}} contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,paddingHorizontal:inset,paddingTop:inset,paddingBottom:clearance}}
         refreshControl={<RefreshControl refreshing={!!data && refreshing} onRefresh={refresh} tintColor={c.ink} colors={[c.ink]} />}
-        renderSectionHeader={({section})=><Text accessibilityRole="header" style={{color:c.secondary,fontFamily:font.strong,paddingVertical:12}}>
-          {activityDayLabel.format(new Date(section.title))}</Text>}
+        renderSectionHeader={({section})=><SectionHeader day={section.title}/>}
         renderItem={({item})=><ActivityRow row={item} open={()=>setDetail(item)}/>}
-        ListEmptyComponent={data && !error ? <Text style={{color:c.secondary,paddingVertical:16}}>
+        ListEmptyComponent={data && !error ? <Text style={{color:c.secondary,paddingVertical:32,textAlign:"center"}}>
           {data.rows.length?"No matching transactions. Change your search or filter.":"No transactions this month."}</Text>:undefined}
       />}>
       <MonthSelector month={month} change={change}/>
@@ -37,27 +38,25 @@ function MonthDashboard({month,change}:{month:string;change:(month:string)=>void
         {data?"Refresh failed. Showing earlier figures. ":"Could not load dashboard. "}{error}</Text>
         <LedgerAction label="Try again" onPress={refresh}/></View>:null}
       {data ? <>
-        <View style={{backgroundColor:c.surface,borderColor:c.line,borderWidth:1,borderRadius:layout.cardRadius,padding:layout.inset,gap:6}}>
-          <Text style={{color:c.secondary}}>Current balance · Active accounts</Text>
-          <Text style={{fontFamily:font.display,color:c.ink,fontSize:32,letterSpacing:-1}}>{formatExactINR(data.balance)}</Text>
-          <View className="mt-2 flex-row flex-wrap gap-4 border-t pt-3" style={{borderColor:c.line}}>
-            {(["income","expense"] as const).map(k=><View key={k} style={{flexGrow:1,gap:4}}>
-              <Text style={{color:c.secondary}}>{k==="income"?"Income":"Expenses"}</Text>
-              <Text style={{fontFamily:font.strong,color:k==="income"?c.incomeText:c.expenseText}}>{formatExactINR(data[k])}</Text>
-            </View>)}
-          </View>
-        </View>
-        <View className="flex-row items-center">
-          <Text accessibilityRole="header" style={{flex:1,color:c.ink,fontFamily:font.strong,fontSize:18}}>Transactions</Text>
+        <BalanceHero label="Current balance · Active accounts" value={formatExactINR(data.balance)}>
+          <FlowPair income={data.income} expense={data.expense}/>
+        </BalanceHero>
+        <View style={{flexDirection:"row",alignItems:"center",marginTop:4}}>
+          <Text accessibilityRole="header" style={{flex:1,color:c.ink,fontFamily:font.strong,fontSize:18,letterSpacing:-0.4}}>Transactions</Text>
           <ToolButton label="Search transactions" icon="search" selected={searchOpen} press={()=>{setSearchOpen(!searchOpen);setSearch("")}}/>
           <ToolButton label="Filter transactions" icon="filters" selected={filters || kind!=="all"} press={()=>setFilters(!filters)}/>
           <ToolButton label="Refresh dashboard" icon="refresh" press={refresh}/>
         </View>
-        {searchOpen && <Field label="Search" placeholder="Title, category or account" value={search} onChangeText={setSearch}/>}
+        {searchOpen && <Field label="Search" compact placeholder="Search title, category or account" value={search} onChangeText={setSearch}/>}
         {filters && <View className="flex-row flex-wrap gap-2">{kinds.map(k=><LedgerAction key={k} label={k[0].toUpperCase()+k.slice(1)}
           selected={kind===k} onPress={()=>setKind(k)}/>)}</View>}
-      </> : !error && <View accessible accessibilityLabel="Loading dashboard" accessibilityState={{busy:true}} style={{gap:12}}>
-        {[112,44,44,44].map((height,i)=><View key={i} style={{height,borderRadius:12,backgroundColor:c.tint}}/>)}
+      </> : !error && <View accessible accessibilityLabel="Loading dashboard" accessibilityState={{busy:true}} style={{gap:14}}>
+        <Skeleton height={172} radius={28}/>
+        {[0,1,2,3].map(i=><View key={i} style={{flexDirection:"row",alignItems:"center",gap:14}}>
+          <Skeleton height={40} width={40} radius={14}/>
+          <View style={{flex:1,gap:8}}><Skeleton height={13} width="60%" radius={7}/><Skeleton height={11} width="40%" radius={6}/></View>
+          <Skeleton height={14} width={64} radius={7}/>
+        </View>)}
       </View>}
     </Screen>
     {detail && data && <FeedDetail row={detail} owner={data.owner} accounts={data.accounts} close={()=>setDetail(undefined)} />}

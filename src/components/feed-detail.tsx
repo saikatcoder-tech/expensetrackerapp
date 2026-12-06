@@ -47,7 +47,7 @@ export function FeedDetail({row,owner,accounts,close}:{row:FeedRow;owner:string;
             <LedgerAction label="Edit" onPress={()=>setMode("edit")} /><LedgerAction label="Delete" onPress={()=>setMode("delete")} />
           </View> : <>
             <Text style={{color:c.secondary}}>This cannot be undone.</Text>
-            <LedgerAction label={busy?"Deleting…":"Confirm delete"} disabled={busy} onPress={remove}/>
+            <LedgerAction label={busy?"Deleting…":"Confirm delete"} tone="danger" disabled={busy} onPress={remove}/>
             <LedgerAction label="Keep entry" disabled={busy} onPress={()=>{setError("");setMode("view")}}/>
           </>}
           {error ? <Text accessibilityRole="alert" style={{color:c.expenseText}}>{error}</Text>:null}

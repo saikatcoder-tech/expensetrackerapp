@@ -1,11 +1,13 @@
 import { useState, type PropsWithChildren, type ReactElement } from "react";
-import { Platform, Pressable, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Platform, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppearance, usePalette } from "@/hooks/use-palette";
 import { AppearanceControl, AppearanceOptions } from "@/components/appearance-control";
 import { font, layout } from "@/theme/tokens";
 import { router } from "expo-router";
-import { Icon } from "@/components/icon";
+import { Backdrop } from "@/components/glass";
+import { IconButton } from "@/components/icon-button";
+import { useNavLayout } from "@/components/floating-nav";
 import { LedgerNotice } from "@/components/ledger-notice";
 
 export function returnToLedger() {
@@ -16,7 +18,7 @@ export function returnToLedger() {
 type Header = "auth" | "dashboard" | "accounts" | "back" | "close" | "detail";
 export function Screen({ title, subtitle, header = "auth", bottomInset = header !== "accounts" && header !== "dashboard", renderList, closeDisabled, onBack = returnToLedger, children }: PropsWithChildren<{
   title: string; subtitle?: string; header?: Header; bottomInset?: boolean;
-  renderList?: (heading: ReactElement, inset: number) => ReactElement;
+  renderList?: (heading: ReactElement, inset: number, clearance: number) => ReactElement;
   closeDisabled?: boolean;
   onBack?: () => void;
 }>) {
@@ -24,19 +26,21 @@ export function Screen({ title, subtitle, header = "auth", bottomInset = header 
   const { error } = useAppearance();
   const [open, setOpen] = useState(false);
   const { width } = useWindowDimensions();
-  const inset = width < 360 ? 12 : layout.inset;
+  const { clearance: navClearance } = useNavLayout();
+  const inset = width < 360 ? 14 : layout.inset;
+  // The floating navigation and assistant button overlay the tab screens, so their lists end above them.
+  const clearance = header === "dashboard" || header === "accounts" ? navClearance : 32;
+  const primary = header === "dashboard" || header === "accounts";
   const content = <View style={{ width: "100%", maxWidth: layout.maxWidth, alignSelf: "center", gap: layout.gap }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: layout.gap }}>
-            {(header === "back" || header === "close") && <Pressable accessibilityRole="button" accessibilityLabel={header === "back" ? "Back" : "Close"}
-              disabled={closeDisabled} onPress={onBack} className="h-12 w-12 items-center justify-center"><Icon name={header} color={colors.ink} /></Pressable>}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+            {(header === "back" || header === "close") && <IconButton icon={header} label={header === "back" ? "Back" : "Close"}
+              disabled={closeDisabled} onPress={onBack} />}
             <View style={{ flex: 1, gap: 4 }}>
-              <Text accessibilityRole="header" style={{ color: colors.ink, fontFamily: font.display, fontSize: 30, letterSpacing: -1 }}>{title}</Text>
-              {subtitle && <Text style={{ color: colors.secondary, fontFamily: font.regular, fontSize: 15, lineHeight: 22 }}>{subtitle}</Text>}
+              <Text accessibilityRole="header" style={{ color: colors.ink, fontFamily: font.display, fontSize: primary ? 30 : 24, letterSpacing: primary ? -1 : -0.7 }}>{title}</Text>
+              {subtitle ? <Text style={{ color: colors.secondary, fontFamily: font.regular, fontSize: 15, lineHeight: 22 }}>{subtitle}</Text> : null}
             </View>
             {header === "auth" && <AppearanceControl open={open} toggle={() => setOpen(v => !v)} />}
-            {header === "dashboard" && <Pressable accessibilityRole="button" accessibilityLabel="Open dashboard menu" onPress={() => router.navigate("/menu")}
-              className="h-12 w-12 items-center justify-center rounded-full border" style={{ borderColor: colors.line, backgroundColor: colors.surface }}>
-              <Icon name="menu" color={colors.ink} /></Pressable>}
+            {header === "dashboard" && <IconButton icon="menu" label="Open dashboard menu" onPress={() => router.navigate("/menu")} />}
           </View>
           {open && <AppearanceOptions close={() => setOpen(false)} />}
           {error ? <Text accessibilityRole="alert" style={{ color: colors.expenseText }}>{error}</Text> : null}
@@ -45,14 +49,9 @@ export function Screen({ title, subtitle, header = "auth", bottomInset = header 
         </View>;
   return (
     <SafeAreaView edges={bottomInset ? ["top","left","right","bottom"] : ["top","left","right"]} style={{ flex: 1, backgroundColor: colors.page }}>
-      {renderList ? renderList(content,inset) : <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-        keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: inset, paddingBottom: 32 }}>{content}</ScrollView>}
-      {(header === "dashboard" || header === "accounts") && <View style={{ alignItems: "flex-end", paddingRight: layout.inset, paddingVertical: 4 }}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open AI assistant" activeOpacity={0.75} onPress={() => router.navigate("/assistant")}
-          style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center",
-            backgroundColor: colors.aiWash, borderWidth: 1, borderColor: colors.line }}>
-          <Icon name="assistant" color={colors.aiText} /></TouchableOpacity>
-      </View>}
+      <Backdrop />
+      {renderList ? renderList(content,inset,clearance) : <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: inset, paddingBottom: clearance }}>{content}</ScrollView>}
     </SafeAreaView>
   );
 }
