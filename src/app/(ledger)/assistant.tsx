@@ -54,7 +54,7 @@ export default function Assistant() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Assistant unavailable."); }
     finally { setBusy(false); }
   }
-  return <Screen title="Money coach">
+  return <Screen title="Money coach" header="back">
     {review ? <TransactionEditor owner={review.owner} categories={review.categories} draft={review.draft}
       onCategory={item => setReview({ ...review, categories: [...review.categories, item] })}
       onCancel={() => setReview(undefined)} onSaved={() => {

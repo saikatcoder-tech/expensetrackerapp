@@ -1,7 +1,8 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Screen } from "@/components/screen";
 import { Meter, Panel } from "@/components/dashboard-panel";
-import { LogoutButton } from "@/components/logout-button";
+import { router } from "expo-router";
+import { LedgerAction } from "@/components/ledger-action";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { usePalette } from "@/hooks/use-palette";
 import { formatINR } from "@/lib/currency";
@@ -20,7 +21,7 @@ export default function Overview() {
   const ink = { color: colors.ink };
   const usage = data?.budget ? data.expenses / data.budget : null;
   return (
-    <Screen title="Overview">
+    <Screen title="Dashboard" header="dashboard">
       {error ? (
         <Panel title="Dashboard unavailable">
           <Text accessibilityRole="alert" style={muted}>{error}</Text>
@@ -91,13 +92,13 @@ export default function Overview() {
                 </Text>
               </View>
             )) : <Text style={muted}>Your latest transactions will appear here.</Text>}
+            <LedgerAction label="View transactions" onPress={() => router.navigate("/accounts")} />
           </Panel>
         </>
       )}
       {(data || error) ? <Pressable accessibilityRole="button" onPress={refresh} className="min-h-12 items-center justify-center">
         <Text className="font-semibold" style={{ color: colors.accent }}>{error ? "Try again" : "Refresh dashboard"}</Text>
       </Pressable> : null}
-      <LogoutButton />
     </Screen>
   );
 }

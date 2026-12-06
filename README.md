@@ -4,7 +4,7 @@ An Android-first personal expense tracker built with Expo SDK 58, React Native,
 TypeScript, Expo Router, NativeWind, and Supabase. It tracks transactions,
 monthly budgets and savings goals, with an optional financial assistant.
 
-Use the appearance icon beside any screen title to choose **System**, **Light**,
+Use **Dashboard → Menu → Appearance** (or the appearance icon before sign-in) to choose **System**, **Light**,
 or **Dark**. System follows the device; an explicit choice stays on this device
 across restarts and sign-outs. Inter and the interface icons are bundled locally.
 
@@ -20,22 +20,25 @@ across restarts and sign-outs. Inter and the interface icons are bundled locally
    browser, then return to the app and sign in. Without confirmation, a
    successful registration opens the ledger immediately.
 5. Close and reopen the app: it should restore the signed-in ledger without
-   another password prompt. Sign out from Overview, then use Android Back:
-   neither Overview nor Activity should be accessible until you sign in again.
+   another password prompt. Sign out from **Dashboard → Menu → Settings**, then use Android Back:
+   neither Dashboard nor Accounts should be accessible until you sign in again.
 
-Overview reads the signed-in user's Supabase ledger on focus and on manual
+Dashboard reads the signed-in user's Supabase ledger on focus and on manual
 refresh. Balance is income minus expenses through today; cash flow, budget
 usage and the spending chart use the device's current calendar month through
 today. Savings is the sum of saved amounts across goals, not monthly surplus.
 The five most recent entries include earlier months. No new migration or sample
 data is needed.
 
-Open **Activity** to add, edit or delete income and expenses. Amounts are
+Tap the center **+** on Dashboard or Accounts to open the transaction modal. Save or
+cancel to return to the originating tab. Open **Accounts** to search, edit or delete
+entries in your personal ledger; these are not bank-linked balances. Amounts are
 entered in rupees with up to two decimal places and stored as integer paise.
 Select a category or add one in the editor. Search by description, category
 or type, and combine that search with a category and inclusive date range.
 Use the same start and end date to see one day. Deletion requires confirmation.
-Overview reloads automatically when you return after a change.
+Dashboard reloads automatically when you return after a change. Both primary
+screens have a floating sparkle button for the AI assistant.
 
 ### Planning
 
@@ -45,17 +48,17 @@ check the project and pending migration, then `npx supabase db push --remote` wh
 approved. The migration adds one owner-protected category limit per calendar month;
 it does not modify existing budgets, goals or transactions.
 
-In **Planning**, select a month to set, edit or remove its overall budget and
+From the dashboard menu, open **Budgets** and select a month to set, edit or remove its overall budget and
 individual category limits. Expenses alone count towards limits. In-app warnings
 begin at 80%, distinguish a reached limit from an exceeded one, and never block
-transactions. Filter the comparison chart by category and tap either month's bar
+transactions. In **Reports**, filter the comparison chart by category and tap either month's bar
 for its total. Current-month totals run through today; past months are complete.
 Savings goals span months: set a target, optional deadline and the total already
 saved. Updating progress does not create a transaction or change your balance.
 
 ## Project layout
 
-- `src/app`: Overview, Activity, and their shared bottom-tab layout.
+- `src/app`: Protected ledger stack with Dashboard and Accounts tabs, transaction modal and menu destinations.
 - `src/components`: Reusable screen frame and note card.
 - `src/hooks`: Shared system-theme palette.
 - `src/lib`: Indian-number currency formatting (amounts in integer paise)
@@ -111,7 +114,7 @@ only push if the list contains exactly the migrations you approved.
    For a draft try “Spent INR 240 on lunch yesterday.” Review the amount,
    date, description and category; **Confirm and save transaction** is the
    only action that inserts the draft. A new category must be added explicitly.
-   Activity's expense editor also offers **Suggest category with AI**.
+   The expense editor also offers **Suggest category with AI**.
 
 The function does not query transaction notes, persist chats, or write ledger
 records. It calculates figures locally and inserts them into replies. Only

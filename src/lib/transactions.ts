@@ -33,12 +33,16 @@ export function readEntries(owner: string, signal: AbortSignal, through?: string
   });
 }
 
+export function readCategories(owner: string, signal: AbortSignal) {
+  return pages<Category>((start, end) => getSupabase().from("categories").select("id,name").eq("user_id", owner)
+    .order("name").order("id").range(start, end).abortSignal(signal));
+}
+
 export async function readLedger(signal: AbortSignal) {
   const owner = await getOwner();
   const [entries, categories] = await Promise.all([
     readEntries(owner, signal),
-    pages<Category>((start, end) => getSupabase().from("categories").select("id,name").eq("user_id", owner)
-      .order("name").order("id").range(start, end).abortSignal(signal)),
+    readCategories(owner, signal),
   ]);
   return { owner, entries, categories };
 }

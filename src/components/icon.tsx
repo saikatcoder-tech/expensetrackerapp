@@ -1,14 +1,14 @@
-import { SymbolView, type AndroidSymbol, type SFSymbol, type SymbolViewProps } from "expo-symbols";
+import { ArrowDown, ArrowLeft, ArrowUp, ChartColumn, ChartPie, ChevronRight, Flag, LayoutDashboard,
+  Menu, Monitor, Moon, Plus, Settings, Sparkles, Sun, Tag, Wallet, X } from "lucide-react-native";
 
 const icons = {
-  overview: ["dashboard", "square.grid.2x2"], activity: ["receipt", "list.bullet.rectangle"],
-  planning: ["pie_chart", "chart.pie"], assistant: ["auto_awesome", "sparkles"],
-  system: ["contrast", "circle.lefthalf.filled"], light: ["light_mode", "sun.max"], dark: ["dark_mode", "moon"],
-  wallet: ["account_balance_wallet", "wallet.pass"], income: ["arrow_downward", "arrow.down"],
-  expense: ["arrow_upward", "arrow.up"], category: ["category", "tag"], goals: ["savings", "flag"],
-} as const satisfies Record<string, readonly [AndroidSymbol, SFSymbol]>;
+  overview: LayoutDashboard, planning: ChartPie, reports: ChartColumn, assistant: Sparkles,
+  system: Monitor, light: Sun, dark: Moon, wallet: Wallet, income: ArrowDown, expense: ArrowUp,
+  category: Tag, goals: Flag, plus: Plus, menu: Menu, back: ArrowLeft, close: X, next: ChevronRight, settings: Settings,
+};
+export type IconName = keyof typeof icons;
 
-export function Icon({ name, color, size = 22 }: { name: keyof typeof icons; color: SymbolViewProps["tintColor"]; size?: number }) {
-  const [material, ios] = icons[name];
-  return <SymbolView name={{ ios, android: material, web: material }} size={size} tintColor={color} accessible={false} aria-hidden />;
+export function Icon({ name, color, size = 22 }: { name: IconName; color: string; size?: number }) {
+  const Glyph = icons[name];
+  return <Glyph color={color} size={size} strokeWidth={1.8} aria-hidden />;
 }

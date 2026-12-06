@@ -14,14 +14,14 @@ export function AppearanceControl({ open, toggle }: { open: boolean; toggle: () 
   </Pressable>;
 }
 
-export function AppearanceOptions({ close }: { close: () => void }) {
+export function AppearanceOptions({ close }: { close?: () => void }) {
   const { mode, change, saving } = useAppearance();
   const colors = usePalette();
   return <View accessibilityRole="radiogroup" accessibilityLabel="Appearance options" style={{ flexDirection: "row", flexWrap: "wrap", gap: 4,
     padding: 4, backgroundColor: colors.surface, borderRadius: layout.controlRadius, borderWidth: 1, borderColor: colors.line }}>
     {(["system", "light", "dark"] as const).map(value => <Pressable key={value} accessibilityRole="radio"
       accessibilityState={{ checked: mode === value, disabled: saving }} disabled={saving}
-      onPress={async () => { await change(value); close(); }}
+      onPress={async () => { await change(value); close?.(); }}
       style={{ flexGrow: 1, minHeight: layout.touch, paddingHorizontal: 8, flexDirection: "row", gap: 6,
         alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: mode === value ? colors.tint : colors.surface }}>
       <Icon name={value} size={16} color={colors.ink} />
