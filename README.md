@@ -23,12 +23,13 @@ across restarts and sign-outs. Inter and the interface icons are bundled locally
    another password prompt. Sign out from **Dashboard → Menu → Settings**, then use Android Back:
    neither Dashboard nor Accounts should be accessible until you sign in again.
 
-Dashboard reads the signed-in user's Supabase ledger on focus and on manual
-refresh. Balance is income minus expenses through today; cash flow, budget
-usage and the spending chart use the device's current calendar month through
-today. Savings is the sum of saved amounts across goals, not monthly surplus.
-The five most recent entries include earlier months. No new migration or sample
-data is needed.
+Dashboard reads the signed-in user's Phase 3 ledger on focus, after in-app financial
+changes, and on pull-to-refresh or the refresh button. Current balance sums today's
+as-of-now balances for non-archived accounts, independent of the selected month.
+Income and expenses cover all entries dated in the selected India calendar month,
+including entries in archived accounts. Transfers appear once and never count as
+income or expenses. Tap the month to jump to a month/year, or tap a row for details,
+edit and confirmed deletion. Search and type filters affect the list, not the totals.
 
 Tap the center **+** on Dashboard or Accounts to open the transaction modal. Save or
 cancel to return to the originating tab. Open **Accounts** to search, edit or delete
@@ -125,8 +126,7 @@ before running any linked-project push. No new account, transfer or history UI i
   edit cannot lower the total below its tracked contributions. Goal progress is earmarked money, not another debit or asset.
 - Preferences and AI conversations/messages are owner-scoped. History inserts require `save_ai_history=true`.
   Disabling history stops new inserts; it does not erase existing conversations. No chat is automatically recorded or sent anywhere
-  by this migration. The current assistant and device-local appearance preference are unchanged. The existing dashboard still
-  displays its legacy **net income less expenses** metric until the client adopts the account-aware RPC.
+  by this migration. The current assistant and device-local appearance preference are unchanged.
 
 **Review and rollout:** Run `npm run test:database` for an isolated, in-memory PostgreSQL test with a pre-migration ledger and two
 dummy owners. Inspect a staging restore first. On the intended project, use `npx supabase migration list --linked` and

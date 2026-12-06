@@ -1,4 +1,4 @@
-import { useState, type PropsWithChildren } from "react";
+import { useState, type PropsWithChildren, type ReactElement } from "react";
 import { Platform, Pressable, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppearance, usePalette } from "@/hooks/use-palette";
@@ -12,17 +12,17 @@ export function returnToLedger() {
   else router.replace("/");
 }
 
-type Header = "auth" | "dashboard" | "accounts" | "back" | "close";
-export function Screen({ title, subtitle, header = "auth", bottomInset = header !== "accounts" && header !== "dashboard", children }: PropsWithChildren<{ title: string; subtitle?: string; header?: Header; bottomInset?: boolean }>) {
+type Header = "auth" | "dashboard" | "accounts" | "back" | "close" | "detail";
+export function Screen({ title, subtitle, header = "auth", bottomInset = header !== "accounts" && header !== "dashboard", renderList, children }: PropsWithChildren<{
+  title: string; subtitle?: string; header?: Header; bottomInset?: boolean;
+  renderList?: (heading: ReactElement, inset: number) => ReactElement;
+}>) {
   const colors = usePalette();
   const { error } = useAppearance();
   const [open, setOpen] = useState(false);
   const { width } = useWindowDimensions();
-  return (
-    <SafeAreaView edges={bottomInset ? ["top","left","right","bottom"] : ["top","left","right"]} style={{ flex: 1, backgroundColor: colors.page }}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-        keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: width < 360 ? 12 : layout.inset, paddingBottom: 32 }}>
-        <View style={{ width: "100%", maxWidth: layout.maxWidth, alignSelf: "center", gap: layout.gap }}>
+  const inset = width < 360 ? 12 : layout.inset;
+  const content = <View style={{ width: "100%", maxWidth: layout.maxWidth, alignSelf: "center", gap: layout.gap }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: layout.gap }}>
             {(header === "back" || header === "close") && <Pressable accessibilityRole="button" accessibilityLabel={header === "back" ? "Back" : "Close"}
               onPress={returnToLedger} className="h-12 w-12 items-center justify-center"><Icon name={header} color={colors.ink} /></Pressable>}
@@ -38,8 +38,11 @@ export function Screen({ title, subtitle, header = "auth", bottomInset = header 
           {open && <AppearanceOptions close={() => setOpen(false)} />}
           {error ? <Text accessibilityRole="alert" style={{ color: colors.expenseText }}>{error}</Text> : null}
           {children}
-        </View>
-      </ScrollView>
+        </View>;
+  return (
+    <SafeAreaView edges={bottomInset ? ["top","left","right","bottom"] : ["top","left","right"]} style={{ flex: 1, backgroundColor: colors.page }}>
+      {renderList ? renderList(content,inset) : <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: inset, paddingBottom: 32 }}>{content}</ScrollView>}
       {(header === "dashboard" || header === "accounts") && <View style={{ alignItems: "flex-end", paddingRight: layout.inset, paddingVertical: 4 }}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open AI assistant" activeOpacity={0.75} onPress={() => router.navigate("/assistant")}
           style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center",

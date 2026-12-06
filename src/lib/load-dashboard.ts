@@ -1,23 +1,25 @@
 import { getSupabase } from "@/lib/supabase";
-import { localDay, summarize } from "@/lib/dashboard";
-import { addPaise } from "@/lib/currency";
-import { getOwner, pages, readEntries } from "@/lib/transactions";
+import { getOwner, pages } from "@/lib/transactions";
+import { dashboardFeed, type Posting, type Transfer, type AccountLabel } from "@/lib/dashboard-feed";
+import { shiftMonth } from "@/lib/planning-math";
 
-export async function loadDashboard(signal: AbortSignal) {
-  const db = getSupabase();
-  const owner = await getOwner();
-  const today = localDay(new Date());
-  const month = `${today.slice(0, 7)}-01`;
-  const [entries, goals, budget] = await Promise.all([
-    readEntries(owner, signal, today),
-    pages<{ saved_paise: number }>((start, end) => db.from("savings_goals")
-      .select("saved_paise").eq("user_id", owner).order("id").range(start, end).abortSignal(signal)),
-    db.from("monthly_budgets").select("limit_paise").eq("user_id", owner).eq("month_start", month)
-      .abortSignal(signal).maybeSingle<{ limit_paise: number }>(),
+export async function loadDashboard(month: string, signal: AbortSignal) {
+  const db = getSupabase(), owner = await getOwner();
+  const next = shiftMonth(month,1), asOf = new Date().toISOString();
+  const [postings, transfers, accounts, balances] = await Promise.all([
+    pages<Posting>((a,b) => db.from("transactions")
+      .select("id,title,kind,amount_paise,note,occurred_on,occurred_time,category_id,account_id,category:categories!inner(name)")
+      .eq("user_id",owner).gte("occurred_on",month).lt("occurred_on",next)
+      .order("occurred_on",{ascending:false}).order("occurred_time",{ascending:false}).order("id")
+      .range(a,b).abortSignal(signal).returns<Posting[]>()),
+    pages<Transfer>((a,b) => db.from("account_transfers")
+      .select("id,source_account_id,destination_account_id,amount_paise,transferred_at").eq("user_id",owner)
+      .gte("transferred_at",`${month}T00:00:00+05:30`).lt("transferred_at",`${next}T00:00:00+05:30`)
+      .order("transferred_at",{ascending:false}).order("id").range(a,b).abortSignal(signal)),
+    pages<AccountLabel>((a,b) => db.from("financial_accounts").select("id,name,archived").eq("user_id",owner)
+      .order("id").range(a,b).abortSignal(signal)),
+    pages<{account_id:string;balance_paise:string}>((a,b) => db.rpc("account_balances_at",{as_of:asOf})
+      .order("account_id").range(a,b).abortSignal(signal)),
   ]);
-  if (budget.error) throw new Error(budget.error.message);
-  return {
-    ...summarize(entries, today), month, budget: budget.data?.limit_paise ?? null,
-    saved: goals.reduce((total, goal) => addPaise(total, goal.saved_paise), 0),
-  };
+  return { owner, accounts, ...dashboardFeed(postings,transfers,accounts,balances) };
 }

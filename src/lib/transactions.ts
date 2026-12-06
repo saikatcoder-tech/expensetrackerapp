@@ -2,7 +2,9 @@ import type { LedgerEntry } from "@/lib/ledger-input";
 import { getSupabase } from "@/lib/supabase";
 
 export type Category = { id: string; name: string };
-export type TransactionInput = Pick<LedgerEntry, "kind" | "amount_paise" | "note" | "category_id" | "occurred_on">;
+export type TransactionInput = Pick<LedgerEntry, "kind" | "amount_paise" | "note" | "category_id" | "occurred_on"> & {
+  title?: string; account_id?: string; occurred_time?: string;
+};
 
 export async function getOwner() {
   const { data, error } = await getSupabase().auth.getSession();
@@ -78,6 +80,16 @@ export async function saveEntry(owner: string, input: TransactionInput, id?: str
 
 export async function deleteEntry(owner: string, id: string) {
   const { error } = await getSupabase().from("transactions").delete().eq("user_id", owner).eq("id", id).select("id").single();
+  if (error) throw new Error(error.message);
+  listeners.forEach(notify => notify());
+}
+
+export async function changeTransfer(owner: string, id: string, changes?: {
+  amount_paise: number; source_account_id: string; destination_account_id: string; transferred_at: string;
+}) {
+  const table = getSupabase().from("account_transfers");
+  const query = changes ? table.update(changes) : table.delete();
+  const { error } = await query.eq("user_id",owner).eq("id",id).select("id").single();
   if (error) throw new Error(error.message);
   listeners.forEach(notify => notify());
 }

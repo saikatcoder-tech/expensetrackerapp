@@ -1,104 +1,91 @@
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { RefreshControl, SectionList, Text, TouchableOpacity, View } from "react-native";
 import { Screen } from "@/components/screen";
-import { Meter, Panel } from "@/components/dashboard-panel";
-import { router } from "expo-router";
+import { Field } from "@/components/field";
+import { Icon } from "@/components/icon";
 import { LedgerAction } from "@/components/ledger-action";
+import { FeedDetail } from "@/components/feed-detail";
+import { MonthSelector, ToolButton } from "@/components/month-selector";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { usePalette } from "@/hooks/use-palette";
-import { formatINR } from "@/lib/currency";
-import { limitStatus } from "@/lib/planning-math";
-import { accents, font, layout } from "@/theme/tokens";
-import { Icon } from "@/components/icon";
+import { formatExactINR, formatINR } from "@/lib/currency";
+import { feedSections, indiaStamp, type FeedRow } from "@/lib/dashboard-feed";
+import { font, layout } from "@/theme/tokens";
 
-const monthLabel = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" });
-const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
-const barColors = [accents.expense, accents.ai, accents.transfer];
+const dateLabel = new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});
+const kinds = ["all","income","expense","transfer"] as const;
 
-export default function Overview() {
-  const { data, error, refresh } = useDashboard();
-  const colors = usePalette();
-  const muted = { color: colors.secondary, fontFamily: font.regular };
-  const ink = { color: colors.ink };
-  const usage = data?.budget ? data.expenses / data.budget : null;
-  return (
-    <Screen title="Dashboard" header="dashboard">
-      {error ? (
-        <Panel title="Dashboard unavailable">
-          <Text accessibilityRole="alert" style={muted}>{error}</Text>
-        </Panel>
-      ) : !data ? (
-        <ActivityIndicator size="large" accessibilityLabel="Loading your dashboard" color={colors.accent} />
-      ) : (
-        <>
-          <View style={{ gap: layout.small, padding: layout.inset, borderRadius: layout.cardRadius, backgroundColor: colors.accountWash }}>
-            <View className="flex-row items-center gap-2">
-              <Icon name="wallet" color={colors.ink} size={18} /><Text style={{ ...ink, fontFamily: font.strong }}>Net balance</Text>
-            </View>
-            <Text accessibilityLabel={`Total balance ${formatINR(data.balance)}`} style={{ ...ink, fontFamily: font.display, fontSize: 34, letterSpacing: -1 }}>{formatINR(data.balance)}</Text>
-            <Text style={muted}>Income less expenses through today</Text>
+function ActivityRow({ row, open }: { row: FeedRow; open: () => void }) {
+  const c=usePalette();
+  const color=row.kind==="transfer"?c.transferText:row.kind==="income"?c.incomeText:c.expenseText;
+  const wash=row.kind==="transfer"?c.accountWash:row.kind==="income"?c.incomeWash:c.expenseWash;
+  return <TouchableOpacity accessibilityRole="button" accessibilityHint="Open transaction details" activeOpacity={0.75} onPress={open}
+    style={{flexDirection:"row",alignItems:"center",gap:10,backgroundColor:c.surface,borderBottomWidth:1,borderColor:c.line,padding:12}}>
+    <View style={{padding:8,borderRadius:12,backgroundColor:wash}}>
+      <Icon name={row.kind==="transfer"?"transfer":"category"} size={18} color={color}/>
+    </View>
+    <View style={{flex:1,gap:3}}>
+      <Text numberOfLines={2} style={{fontFamily:font.strong,color:c.ink}}>{row.title}</Text>
+      <Text numberOfLines={2} style={{fontSize:12,color:c.secondary}}>{row.category} · {row.account}</Text>
+    </View>
+    <View style={{maxWidth:"43%",alignItems:"flex-end",gap:3}}>
+      <Text style={{fontFamily:font.strong,color}}>{row.kind==="income"?"+":row.kind==="expense"?"−":""}{formatINR(row.amount)}</Text>
+      <Text style={{fontSize:12,color:c.secondary}}>{row.time.slice(0,5)}</Text>
+    </View>
+  </TouchableOpacity>;
+}
+
+function MonthDashboard({month,change}:{month:string;change:(month:string)=>void}) {
+  const c=usePalette();
+  const {data,error,refresh,refreshing}=useDashboard(month);
+  const [search,setSearch]=useState(""),[searchOpen,setSearchOpen]=useState(false),[filters,setFilters]=useState(false);
+  const [kind,setKind]=useState<typeof kinds[number]>("all"),[detail,setDetail]=useState<FeedRow>();
+  const sections=useMemo(()=>feedSections(data?.rows ?? [],search,kind),[data,search,kind]);
+  return <>
+    <Screen title="Dashboard" header="dashboard" renderList={(header,inset)=>
+      <SectionList sections={sections} keyExtractor={row=>row.key} ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled" stickySectionHeadersEnabled={false}
+        style={{flex:1}} contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,padding:inset,paddingBottom:24}}
+        refreshControl={<RefreshControl refreshing={!!data && refreshing} onRefresh={refresh} tintColor={c.ink} colors={[c.ink]} />}
+        renderSectionHeader={({section})=><Text accessibilityRole="header" style={{color:c.secondary,fontFamily:font.strong,paddingVertical:12}}>
+          {dateLabel.format(new Date(section.title))}</Text>}
+        renderItem={({item})=><ActivityRow row={item} open={()=>setDetail(item)}/>}
+        ListEmptyComponent={data && !error ? <Text style={{color:c.secondary,paddingVertical:16}}>
+          {data.rows.length?"No matching transactions. Change your search or filter.":"No transactions this month."}</Text>:undefined}
+      />}>
+      <MonthSelector month={month} change={change}/>
+      {error ? <View className="gap-2"><Text accessibilityRole="alert" style={{color:c.expenseText}}>
+        {data?"Refresh failed. Showing earlier figures. ":"Could not load dashboard. "}{error}</Text>
+        <LedgerAction label="Try again" onPress={refresh}/></View>:null}
+      {data ? <>
+        <View style={{backgroundColor:c.surface,borderColor:c.line,borderWidth:1,borderRadius:layout.cardRadius,padding:layout.inset,gap:6}}>
+          <Text style={{color:c.secondary}}>Current balance · Active accounts</Text>
+          <Text style={{fontFamily:font.display,color:c.ink,fontSize:32,letterSpacing:-1}}>{formatExactINR(data.balance)}</Text>
+          <View className="mt-2 flex-row flex-wrap gap-4 border-t pt-3" style={{borderColor:c.line}}>
+            {(["income","expense"] as const).map(k=><View key={k} style={{flexGrow:1,gap:4}}>
+              <Text style={{color:c.secondary}}>{k==="income"?"Income":"Expenses"}</Text>
+              <Text style={{fontFamily:font.strong,color:k==="income"?c.incomeText:c.expenseText}}>{formatExactINR(data[k])}</Text>
+            </View>)}
           </View>
-
-          <Panel title={monthLabel.format(new Date(`${data.month}T12:00:00`))}>
-            <View className="flex-row flex-wrap gap-3">
-              {([["Income", data.income], ["Expenses", data.expenses]] as const).map(([label, value]) => (
-                <View key={label} className="min-w-32 flex-1 gap-2 rounded-xl p-3" style={{ backgroundColor: label === "Income" ? colors.incomeWash : colors.expenseWash }}>
-                  <View className="flex-row flex-wrap items-center gap-1"><Icon name={label === "Income" ? "income" : "expense"} color={colors.ink} size={16} /><Text style={ink}>{label}</Text></View>
-                  <Text style={{ fontSize: 18, fontFamily: font.strong, color: label === "Income" ? colors.incomeText : colors.expenseText }}>{formatINR(value)}</Text>
-                </View>
-              ))}
-            </View>
-            <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-xl p-3" style={{ backgroundColor: colors.aiWash }}>
-              <Text style={{ color: colors.aiText }}>Saved across all goals</Text>
-              <Text style={{ ...ink, fontFamily: font.strong, fontSize: 18 }}>{formatINR(data.saved)}</Text>
-            </View>
-          </Panel>
-
-          <Panel title="Monthly budget">
-            {usage !== null && data.budget !== null ? (
-              <>
-                <Text className="text-base font-semibold" style={ink}>{Math.floor(usage * 100)}% used</Text>
-                {usage >= 0.8 && <Text accessibilityLiveRegion="polite" style={ink}>{limitStatus(data.expenses, data.budget)}</Text>}
-                <Meter fraction={usage} color={usage >= 0.8 ? accents.expense : colors.accent} />
-                <Text style={muted}>{formatINR(data.expenses)} of {formatINR(data.budget)}{usage > 1 ? `  ·  ${formatINR(data.expenses - data.budget)} over budget` : ""}</Text>
-              </>
-            ) : <Text style={muted}>No budget set for this month.</Text>}
-          </Panel>
-
-          <Panel title="Spending by category">
-            <Text style={muted}>Share of this month&apos;s expenses</Text>
-            {data.spending.length ? data.spending.map(([name, amount], i) => (
-              <View key={name} className="gap-2">
-                <View className="flex-row flex-wrap justify-between gap-2">
-                  <View className="flex-row items-center gap-2" style={{ maxWidth: "100%" }}>
-                    <View className="rounded-lg p-1" style={{ backgroundColor: [colors.expenseWash, colors.aiWash, colors.accountWash][i % 3] }}><Icon name="category" size={16} color={colors.ink} /></View>
-                    <Text style={{ ...ink, flexShrink: 1, fontFamily: font.strong }}>{name}</Text>
-                  </View>
-                  <Text style={muted}>{formatINR(amount)} · {Math.round(amount / data.expenses * 100)}%</Text>
-                </View>
-                <Meter fraction={amount / data.expenses} color={barColors[i % barColors.length]} />
-              </View>
-            )) : <Text style={ink}>No spending recorded this month.</Text>}
-          </Panel>
-
-          <Panel title="Recent transactions">
-            {data.recent.length ? data.recent.map(row => (
-              <View key={row.id} className="flex-row flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: colors.line }}>
-                <View className="min-w-32 flex-1 gap-1">
-                  <Text numberOfLines={2} className="font-semibold" style={ink}>{row.note?.trim() || row.category.name}</Text>
-                  <Text className="text-xs" style={muted}>{row.note?.trim() ? `${row.category.name} · ` : ""}{dateLabel.format(new Date(`${row.occurred_on}T12:00:00`))}</Text>
-                </View>
-                <Text className="font-bold" style={{ color: row.kind === "income" ? colors.incomeText : colors.expenseText }}>
-                  {row.kind === "income" ? "+" : "-"}{formatINR(row.amount_paise)}
-                </Text>
-              </View>
-            )) : <Text style={muted}>Your latest transactions will appear here.</Text>}
-            <LedgerAction label="View transactions" onPress={() => router.navigate("/accounts")} />
-          </Panel>
-        </>
-      )}
-      {(data || error) ? <Pressable accessibilityRole="button" onPress={refresh} className="min-h-12 items-center justify-center">
-        <Text className="font-semibold" style={{ color: colors.accent }}>{error ? "Try again" : "Refresh dashboard"}</Text>
-      </Pressable> : null}
+        </View>
+        <View className="flex-row items-center">
+          <Text accessibilityRole="header" style={{flex:1,color:c.ink,fontFamily:font.strong,fontSize:18}}>Transactions</Text>
+          <ToolButton label="Search transactions" icon="search" selected={searchOpen} press={()=>{setSearchOpen(!searchOpen);setSearch("")}}/>
+          <ToolButton label="Filter transactions" icon="filters" selected={filters || kind!=="all"} press={()=>setFilters(!filters)}/>
+          <ToolButton label="Refresh dashboard" icon="refresh" press={refresh}/>
+        </View>
+        {searchOpen && <Field label="Search" placeholder="Title, category or account" value={search} onChangeText={setSearch}/>}
+        {filters && <View className="flex-row flex-wrap gap-2">{kinds.map(k=><LedgerAction key={k} label={k[0].toUpperCase()+k.slice(1)}
+          selected={kind===k} onPress={()=>setKind(k)}/>)}</View>}
+      </> : !error && <View accessible accessibilityLabel="Loading dashboard" accessibilityState={{busy:true}} style={{gap:12}}>
+        {[112,44,44,44].map((height,i)=><View key={i} style={{height,borderRadius:12,backgroundColor:c.tint}}/>)}
+      </View>}
     </Screen>
-  );
+    {detail && data && <FeedDetail row={detail} owner={data.owner} accounts={data.accounts} close={()=>setDetail(undefined)} />}
+  </>;
+}
+
+export default function Dashboard() {
+  const [month,change]=useState(()=>indiaStamp(new Date().toISOString()).day.slice(0,7)+"-01");
+  return <MonthDashboard key={month} month={month} change={change}/>;
 }

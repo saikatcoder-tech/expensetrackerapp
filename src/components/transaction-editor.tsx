@@ -9,10 +9,13 @@ import { localDay } from "@/lib/dashboard";
 import { parseAmount, validDate, type LedgerEntry } from "@/lib/ledger-input";
 import { addCategory, saveEntry, type Category } from "@/lib/transactions";
 import { askAssistant, type AssistantDraft } from "@/lib/assistant";
+import type { AccountLabel, Posting } from "@/lib/dashboard-feed";
+import { indiaStamp } from "@/lib/dashboard-feed";
 
-export function TransactionEditor({ owner, categories, entry, draft, onCategory, onSaved, onCancel }: {
+export function TransactionEditor({ owner, categories, entry, posting, accounts, draft, onCategory, onSaved, onCancel }: {
   owner: string; categories: Category[]; entry?: LedgerEntry; draft?: AssistantDraft; onCategory: (category: Category) => void;
   onSaved: () => void; onCancel: () => void;
+  posting?: Posting; accounts?: AccountLabel[];
 }) {
   const colors = usePalette();
   const digits = String(entry?.amount_paise ?? 0).padStart(3, "0");
@@ -21,8 +24,11 @@ export function TransactionEditor({ owner, categories, entry, draft, onCategory,
   const [description, setDescription] = useState(entry?.note ?? draft?.note ?? "");
   const [category, setCategory] = useState(entry?.category_id ?? draft?.categoryId ?? "");
   const [newName, setNewName] = useState(draft?.suggestedName ?? "");
-  const [day, setDay] = useState(entry?.occurred_on ?? draft?.day ?? localDay(new Date()));
+  const [day, setDay] = useState(entry?.occurred_on ?? draft?.day ?? indiaStamp(new Date().toISOString()).day);
   const [error, setError] = useState("");
+  const [title,setTitle] = useState(posting?.title ?? "");
+  const [account,setAccount] = useState(posting?.account_id ?? "");
+  const [time,setTime] = useState(posting?.occurred_time ?? indiaStamp(new Date().toISOString()).time.slice(0,8));
   const [busy, setBusy] = useState(false);
 
   async function submit(action: "category" | "save" | "suggest") {
@@ -48,7 +54,11 @@ export function TransactionEditor({ owner, categories, entry, draft, onCategory,
         const amount_paise = parseAmount(amount);
         if (!category || newName.trim()) throw new Error("Select a category, or add the new category before saving.");
         if (!validDate(day)) throw new Error("Enter a valid date in YYYY-MM-DD format.");
-        await saveEntry(owner, { amount_paise, kind, note: description.trim() || null, category_id: category, occurred_on: day }, entry?.id);
+        if (posting && !title.trim()) throw new Error("Enter a transaction title.");
+        if ((posting || !entry) && !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(time)) throw new Error("Use a valid 24-hour time.");
+        await saveEntry(owner, { amount_paise, kind, note: description.trim() || null, category_id: category, occurred_on: day,
+          ...(posting || !entry ? { occurred_time: time } : {}), ...(title.trim() ? { title: title.trim() } : {}),
+          ...(account ? { account_id: account } : {}) }, entry?.id);
         onSaved();
       }
     } catch (cause) {
@@ -64,9 +74,15 @@ export function TransactionEditor({ owner, categories, entry, draft, onCategory,
           disabled={busy} selected={kind === value} onPress={() => setKind(value)} />)}
       </View>
       <Field label="Amount (INR)" keyboardType="decimal-pad" placeholder="0.00" editable={!busy} value={amount} onChangeText={setAmount} />
+      {(posting || !entry) && <Field label={posting ? "Title" : "Title (optional)"} maxLength={120} editable={!busy} value={title} onChangeText={setTitle} />}
       <Field label="Description (optional)" maxLength={500} editable={!busy} value={description} onChangeText={setDescription} />
       {kind === "expense" && <LedgerAction label="Suggest category with AI" disabled={busy} onPress={() => submit("suggest")} />}
       <Field label="Date (YYYY-MM-DD)" maxLength={10} editable={!busy} value={day} onChangeText={setDay} />
+      {(posting || !entry) && <Field label="Time (24-hour IST)" editable={!busy} value={time} onChangeText={setTime} />}
+      {accounts && <><Text style={{ color: colors.ink }}>Account</Text><View className="flex-row flex-wrap gap-2">
+        {accounts.filter(a=> !a.archived || a.id === posting?.account_id).map(a => <LedgerAction key={a.id} label={a.name}
+          disabled={busy} selected={account===a.id} onPress={()=>setAccount(a.id)} />)}
+      </View></>}
       <Text className="font-semibold" style={{ color: colors.ink }}>Category</Text>
       <View className="flex-row flex-wrap gap-2">{categories.map(item => (
         <LedgerAction key={item.id} label={item.name} selected={item.id === category} disabled={busy}
