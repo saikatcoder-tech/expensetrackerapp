@@ -48,16 +48,26 @@ test("migrate an existing ledger and exercise it as two authenticated owners", a
   await assert.rejects(q("update categories set kind='expense' where id=$1",[salary]),{code:"23503"});
   const move = await id(`insert into account_transfers(source_account_id,destination_account_id,amount_paise,transferred_at)
     values($1,$2,2000,$3)`,[bank,cash,at]);
+  await db.exec("reset role");
+  for (const file of files.filter(f => f > migration)) await db.exec(await readFile(new URL(file,migrations),"utf8"));
+  await user(a);
+  assert.deepEqual(await one("select title,note from account_transfers where id=$1",[move]),{title:null,note:null});
   const beforeMove = (await q("select account_id,balance_paise from account_balances_at($1)",["2024-02-02T09:59:59+05:30"])).rows;
   assert.equal(beforeMove.find(row => row.account_id === bank).balance_paise,"22345");
   assert.equal(beforeMove.find(row => row.account_id === cash).balance_paise,"275");
   assert.deepEqual(await summary(at),{total_balance_paise:"22745",month_income_paise:"12345",month_expense_paise:"225"});
   assert.deepEqual([await balance(bank),await balance(cash)],["20345","2275"]);
   assert.deepEqual(await summary("2024-02-02T08:59:59+05:30"),{total_balance_paise:"10625",month_income_paise:"0",month_expense_paise:"0"});
-  await q("update account_transfers set amount_paise=1000 where id=$1",[move]);
+  await q("update account_transfers set amount_paise=1000,title='Rebalance',note='Move to cash' where id=$1",[move]);
+  assert.deepEqual(await one("select title,note from account_transfers where id=$1",[move]),{title:"Rebalance",note:"Move to cash"});
+  await assert.rejects(q("update account_transfers set title='  ' where id=$1",[move]),{code:"23514"});
+  await assert.rejects(q(`insert into account_transfers(id,source_account_id,destination_account_id,amount_paise,transferred_at)
+    values($1,$2,$3,1000,$4)`,[move,bank,cash,at]),{code:"23505"});
   await assert.rejects(q("update account_transfers set destination_account_id=source_account_id where id=$1",[move]),{code:"23514"});
   assert.deepEqual([await balance(bank),await balance(cash)],["21345","1275"]);
+  assert.deepEqual(await summary(at),{total_balance_paise:"22745",month_income_paise:"12345",month_expense_paise:"225"});
   await q("delete from account_transfers where id=$1",[move]);
+  assert.deepEqual([await balance(bank),await balance(cash)],["22345","275"]);
   await q("update transactions set account_id=$1,amount_paise=500,kind='income' where id=$2",[bank,expense]);
   assert.equal((await one("select updated_at>created_at as changed from transactions where id=$1",[expense])).changed,true);
   assert.deepEqual([await balance(bank),await balance(cash)],["22845","500"]);

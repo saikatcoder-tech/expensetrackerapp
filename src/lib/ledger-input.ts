@@ -17,9 +17,21 @@ export function validDate(text: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
-export function filterEntries(rows: LedgerEntry[], text: string, category: string, from: string, to: string) {
+export function ledgerTimestamp(day: string, time: string) {
+  if (!validDate(day)) throw new Error("Enter a valid date in YYYY-MM-DD format.");
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(time)) throw new Error("Enter a valid 24-hour time (HH:MM or HH:MM:SS).");
+  return `${day}T${time.length === 5 ? `${time}:00` : time}+05:30`;
+}
+
+export function transferAccounts(source: string, destination: string) {
+  if (!source || !destination) throw new Error("Choose a source and a destination account.");
+  if (source === destination) throw new Error("Source and destination must be different accounts.");
+  return { source_account_id: source, destination_account_id: destination };
+}
+
+export function filterEntries<T extends LedgerEntry & { title?: string }>(rows: T[], text: string, category: string, from: string, to: string) {
   const term = text.trim().toLowerCase();
   return rows.filter(row => (!category || category === row.category_id)
     && (!from || row.occurred_on >= from) && (!to || row.occurred_on <= to)
-    && `${row.note ?? ""} ${row.category.name} ${row.kind}`.toLowerCase().includes(term));
+    && `${row.title ?? ""} ${row.note ?? ""} ${row.category.name} ${row.kind}`.toLowerCase().includes(term));
 }

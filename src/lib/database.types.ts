@@ -41,6 +41,7 @@ export type Database = {
       };
       account_transfers: WithLinks<Table<Owned & {
         source_account_id: string; destination_account_id: string; amount_paise: number; transferred_at: string; created_at: string;
+        title: string | null; note: string | null;
       },"source_account_id" | "destination_account_id" | "amount_paise">,[
         OwnerLink<"account_transfers_user_id_source_account_id_fkey","source_account_id","financial_accounts">,
         OwnerLink<"account_transfers_user_id_destination_account_id_fkey","destination_account_id","financial_accounts">

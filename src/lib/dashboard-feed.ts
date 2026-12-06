@@ -1,8 +1,9 @@
 import type { LedgerEntry } from "./ledger-input";
 
 export type Posting = LedgerEntry & { title: string; account_id: string; occurred_time: string };
-export type Transfer = { id: string; source_account_id: string; destination_account_id: string; amount_paise: number; transferred_at: string };
-export type AccountLabel = { id: string; name: string; archived: boolean };
+export type Transfer = { id: string; source_account_id: string; destination_account_id: string; amount_paise: number; transferred_at: string;
+  title: string | null; note: string | null };
+export type AccountLabel = { id: string; name: string; archived: boolean; opened_on?: string };
 export type FeedRow = {
   key: string; day: string; time: string; kind: "income" | "expense" | "transfer";
   title: string; category: string; account: string; amount: number;
@@ -33,7 +34,7 @@ export function dashboardFeed(postings: Posting[], transfers: Transfer[], accoun
       title: p.title, category: p.category.name, account: accountName(p.account_id), amount: p.amount_paise };
   });
   for (const t of transfers) rows.push({ key: `t:${t.id}`, transfer: t, ...indiaStamp(t.transferred_at),
-    kind: "transfer", title: "Account transfer", category: "Transfer",
+    kind: "transfer", title: t.title ?? "Account transfer", category: "Transfer",
     account: `${accountName(t.source_account_id)} → ${accountName(t.destination_account_id)}`, amount: t.amount_paise });
   const sortTime = (value: string) => value.slice(0,8) + (value.split(".")[1] ?? "").padEnd(6,"0");
   rows.sort((a,b) => b.day.localeCompare(a.day) || sortTime(b.time).localeCompare(sortTime(a.time)) || a.key.localeCompare(b.key));
@@ -45,7 +46,7 @@ export function feedSections(rows: FeedRow[], search: string, kind: FeedRow["kin
   const groups = new Map<string, FeedRow[]>();
   for (const row of rows) {
     if (kind !== "all" && row.kind !== kind) continue;
-    if (term && !`${row.title} ${row.category} ${row.account} ${row.posting?.note ?? ""}`.toLowerCase().includes(term)) continue;
+    if (term && !`${row.title} ${row.category} ${row.account} ${row.posting?.note ?? row.transfer?.note ?? ""}`.toLowerCase().includes(term)) continue;
     if (!groups.has(row.day)) groups.set(row.day, []);
     groups.get(row.day)!.push(row);
   }

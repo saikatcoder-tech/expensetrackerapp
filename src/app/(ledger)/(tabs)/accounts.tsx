@@ -8,6 +8,8 @@ import { TransactionEditor } from "@/components/transaction-editor";
 import { usePalette } from "@/hooks/use-palette";
 import { formatExactINR, formatINR } from "@/lib/currency";
 import { filterEntries, validDate, type LedgerEntry } from "@/lib/ledger-input";
+import type { Posting } from "@/lib/dashboard-feed";
+import { useLedgerNotice } from "@/components/ledger-notice";
 import { deleteEntry, onTransactionChange, readLedger } from "@/lib/transactions";
 import { useFocusEffect } from "expo-router";
 import { summarize, localDay } from "@/lib/dashboard";
@@ -15,7 +17,8 @@ import { summarize, localDay } from "@/lib/dashboard";
 export default function Accounts() {
   const colors = usePalette();
   const [ledger, setLedger] = useState<Awaited<ReturnType<typeof readLedger>>>();
-  const [editing, setEditing] = useState<LedgerEntry | null>(null);
+  const show = useLedgerNotice();
+  const [editing, setEditing] = useState<Posting | null>(null);
   const [filters, setFilters] = useState(false);
   const [remove, setRemove] = useState<LedgerEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -63,6 +66,7 @@ export default function Accounts() {
     try {
       await deleteEntry(ledger.owner, remove.id);
       setRemove(null);
+      show("Entry deleted.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete this transaction.");
     } finally {
@@ -84,9 +88,9 @@ export default function Accounts() {
       {error && ledger && !remove && !editing ? <LedgerAction label="Retry refresh" onPress={load} /> : null}
       {!ledger ? (error ? <LedgerAction label="Retry" onPress={reload} /> :
         <ActivityIndicator accessibilityLabel="Loading ledger" color={colors.accent} />) :
-        editing ? <TransactionEditor owner={ledger.owner} categories={ledger.categories} entry={editing}
+        editing ? <TransactionEditor owner={ledger.owner} categories={ledger.categories} posting={editing} accounts={ledger.accounts}
           onCategory={item => setLedger(current => current && { ...current, categories: [...current.categories, item] })}
-          onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} /> :
+          onSaved={() => { setEditing(null); show("Changes saved."); }} onCancel={() => setEditing(null)} /> :
         remove ? <Panel title="Delete transaction?">
           <Text style={ink}>{remove.note || remove.category.name} · {formatINR(remove.amount_paise)} · {remove.occurred_on}</Text>
           <Text style={{ color: colors.muted }}>This cannot be undone.</Text>

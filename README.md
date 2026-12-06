@@ -31,8 +31,12 @@ including entries in archived accounts. Transfers appear once and never count as
 income or expenses. Tap the month to jump to a month/year, or tap a row for details,
 edit and confirmed deletion. Search and type filters affect the list, not the totals.
 
-Tap the center **+** on Dashboard or Accounts to open the transaction modal. Save or
-cancel to return to the originating tab. Open **Accounts** to search, edit or delete
+Tap the center **+** on Dashboard or Accounts and choose **Expense**, **Income**, or
+**Transfer**. The form defaults to the current India ledger time and remembers the
+last eligible account for this user on this device. Date/time and optional description
+can be expanded as needed. If needed, create a zero-opening-balance account from its
+picker. Transfers require two different active accounts and support an optional title
+and description. Save or cancel to return to the originating tab. Open **Accounts** to search, edit or delete
 entries in your personal ledger; these are not bank-linked balances. Amounts are
 entered in rupees with up to two decimal places and stored as integer paise.
 Select a category or add one in the editor. Search by description, category
@@ -40,6 +44,11 @@ or type, and combine that search with a category and inclusive date range.
 Use the same start and end date to see one day. Deletion requires confirmation.
 Dashboard reloads automatically when you return after a change. Both primary
 screens have a floating sparkle button for the AI assistant.
+
+**Phase 6 rollout:** Review [the additive transfer details migration](./supabase/migrations/20261206010000_transfer_details.sql).
+Preview with `npx supabase db push --linked --dry-run` and apply the reviewed migration
+before opening the updated dashboard against a linked database. Existing transfer rows
+are unchanged. The database test exercises transfer metadata, duplicate IDs and balance changes.
 
 ### Planning
 

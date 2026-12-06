@@ -13,10 +13,10 @@ export async function loadDashboard(month: string, signal: AbortSignal) {
       .order("occurred_on",{ascending:false}).order("occurred_time",{ascending:false}).order("id")
       .range(a,b).abortSignal(signal).returns<Posting[]>()),
     pages<Transfer>((a,b) => db.from("account_transfers")
-      .select("id,source_account_id,destination_account_id,amount_paise,transferred_at").eq("user_id",owner)
+      .select("id,source_account_id,destination_account_id,amount_paise,transferred_at,title,note").eq("user_id",owner)
       .gte("transferred_at",`${month}T00:00:00+05:30`).lt("transferred_at",`${next}T00:00:00+05:30`)
       .order("transferred_at",{ascending:false}).order("id").range(a,b).abortSignal(signal)),
-    pages<AccountLabel>((a,b) => db.from("financial_accounts").select("id,name,archived").eq("user_id",owner)
+    pages<AccountLabel>((a,b) => db.from("financial_accounts").select("id,name,archived,opened_on").eq("user_id",owner)
       .order("id").range(a,b).abortSignal(signal)),
     pages<{account_id:string;balance_paise:string}>((a,b) => db.rpc("account_balances_at",{as_of:asOf})
       .order("account_id").range(a,b).abortSignal(signal)),
