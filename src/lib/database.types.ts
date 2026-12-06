@@ -19,6 +19,7 @@ type OwnerLink<Name extends string, Column extends string, Target extends string
 type WithLinks<T, Links> = Omit<T, "Relationships"> & { Relationships: Links };
 type Account = Owned & {
   name: string; account_type: "cash" | "bank" | "wallet" | "credit" | "other" | "unassigned";
+  custom_type: string | null;
   colour: string; icon: string; opening_balance_paise: number; opened_on: string; archived: boolean;
 };
 type Goal = Owned & {

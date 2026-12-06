@@ -1,39 +1,18 @@
 import { useMemo, useState } from "react";
-import { RefreshControl, SectionList, Text, TouchableOpacity, View } from "react-native";
+import { RefreshControl, SectionList, Text, View } from "react-native";
 import { Screen } from "@/components/screen";
 import { Field } from "@/components/field";
-import { Icon } from "@/components/icon";
+import { ActivityRow, activityDayLabel } from "@/components/activity-row";
 import { LedgerAction } from "@/components/ledger-action";
 import { FeedDetail } from "@/components/feed-detail";
 import { MonthSelector, ToolButton } from "@/components/month-selector";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { usePalette } from "@/hooks/use-palette";
-import { formatExactINR, formatINR } from "@/lib/currency";
+import { formatExactINR } from "@/lib/currency";
 import { feedSections, indiaStamp, type FeedRow } from "@/lib/dashboard-feed";
 import { font, layout } from "@/theme/tokens";
 
-const dateLabel = new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});
 const kinds = ["all","income","expense","transfer"] as const;
-
-function ActivityRow({ row, open }: { row: FeedRow; open: () => void }) {
-  const c=usePalette();
-  const color=row.kind==="transfer"?c.transferText:row.kind==="income"?c.incomeText:c.expenseText;
-  const wash=row.kind==="transfer"?c.accountWash:row.kind==="income"?c.incomeWash:c.expenseWash;
-  return <TouchableOpacity accessibilityRole="button" accessibilityHint="Open transaction details" activeOpacity={0.75} onPress={open}
-    style={{flexDirection:"row",alignItems:"center",gap:10,backgroundColor:c.surface,borderBottomWidth:1,borderColor:c.line,padding:12}}>
-    <View style={{padding:8,borderRadius:12,backgroundColor:wash}}>
-      <Icon name={row.kind==="transfer"?"transfer":"category"} size={18} color={color}/>
-    </View>
-    <View style={{flex:1,gap:3}}>
-      <Text numberOfLines={2} style={{fontFamily:font.strong,color:c.ink}}>{row.title}</Text>
-      <Text numberOfLines={2} style={{fontSize:12,color:c.secondary}}>{row.category} · {row.account}</Text>
-    </View>
-    <View style={{maxWidth:"43%",alignItems:"flex-end",gap:3}}>
-      <Text style={{fontFamily:font.strong,color}}>{row.kind==="income"?"+":row.kind==="expense"?"−":""}{formatINR(row.amount)}</Text>
-      <Text style={{fontSize:12,color:c.secondary}}>{row.time.slice(0,5)}</Text>
-    </View>
-  </TouchableOpacity>;
-}
 
 function MonthDashboard({month,change}:{month:string;change:(month:string)=>void}) {
   const c=usePalette();
@@ -48,7 +27,7 @@ function MonthDashboard({month,change}:{month:string;change:(month:string)=>void
         style={{flex:1}} contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,padding:inset,paddingBottom:24}}
         refreshControl={<RefreshControl refreshing={!!data && refreshing} onRefresh={refresh} tintColor={c.ink} colors={[c.ink]} />}
         renderSectionHeader={({section})=><Text accessibilityRole="header" style={{color:c.secondary,fontFamily:font.strong,paddingVertical:12}}>
-          {dateLabel.format(new Date(section.title))}</Text>}
+          {activityDayLabel.format(new Date(section.title))}</Text>}
         renderItem={({item})=><ActivityRow row={item} open={()=>setDetail(item)}/>}
         ListEmptyComponent={data && !error ? <Text style={{color:c.secondary,paddingVertical:16}}>
           {data.rows.length?"No matching transactions. Change your search or filter.":"No transactions this month."}</Text>:undefined}

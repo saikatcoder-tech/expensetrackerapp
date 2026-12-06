@@ -14,10 +14,11 @@ export function returnToLedger() {
 }
 
 type Header = "auth" | "dashboard" | "accounts" | "back" | "close" | "detail";
-export function Screen({ title, subtitle, header = "auth", bottomInset = header !== "accounts" && header !== "dashboard", renderList, closeDisabled, children }: PropsWithChildren<{
+export function Screen({ title, subtitle, header = "auth", bottomInset = header !== "accounts" && header !== "dashboard", renderList, closeDisabled, onBack = returnToLedger, children }: PropsWithChildren<{
   title: string; subtitle?: string; header?: Header; bottomInset?: boolean;
   renderList?: (heading: ReactElement, inset: number) => ReactElement;
   closeDisabled?: boolean;
+  onBack?: () => void;
 }>) {
   const colors = usePalette();
   const { error } = useAppearance();
@@ -27,7 +28,7 @@ export function Screen({ title, subtitle, header = "auth", bottomInset = header 
   const content = <View style={{ width: "100%", maxWidth: layout.maxWidth, alignSelf: "center", gap: layout.gap }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: layout.gap }}>
             {(header === "back" || header === "close") && <Pressable accessibilityRole="button" accessibilityLabel={header === "back" ? "Back" : "Close"}
-              disabled={closeDisabled} onPress={returnToLedger} className="h-12 w-12 items-center justify-center"><Icon name={header} color={colors.ink} /></Pressable>}
+              disabled={closeDisabled} onPress={onBack} className="h-12 w-12 items-center justify-center"><Icon name={header} color={colors.ink} /></Pressable>}
             <View style={{ flex: 1, gap: 4 }}>
               <Text accessibilityRole="header" style={{ color: colors.ink, fontFamily: font.display, fontSize: 30, letterSpacing: -1 }}>{title}</Text>
               {subtitle && <Text style={{ color: colors.secondary, fontFamily: font.regular, fontSize: 15, lineHeight: 22 }}>{subtitle}</Text>}

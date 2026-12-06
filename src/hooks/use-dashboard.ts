@@ -4,7 +4,12 @@ import { loadDashboard } from "@/lib/load-dashboard";
 import { onTransactionChange } from "@/lib/transactions";
 
 export function useDashboard(month: string) {
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadDashboard>>>();
+  const load = useCallback((signal: AbortSignal) => loadDashboard(month,signal), [month]);
+  return useLedgerResource(load);
+}
+
+export function useLedgerResource<T>(load: (signal: AbortSignal) => Promise<T>) {
+  const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const [refreshing,setRefreshing] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -14,12 +19,12 @@ export function useDashboard(month: string) {
     active.current = controller;
     setRefreshing(true);
     setError("");
-    loadDashboard(month,controller.signal).then(result => {
+    load(controller.signal).then(result => {
       if (!controller.signal.aborted) setData(result);
     }).catch((cause: unknown) => {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load your dashboard.");
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load your ledger.");
     }).finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
-  }, [month]);
+  }, [load]);
   useFocusEffect(useCallback(() => {
     refresh();
     const unsubscribe = onTransactionChange(refresh);

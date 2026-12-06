@@ -1,146 +1,46 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { FlatList, RefreshControl, Text, View } from "react-native";
+import { router } from "expo-router";
 import { Screen } from "@/components/screen";
-import { Panel } from "@/components/dashboard-panel";
-import { Field } from "@/components/field";
 import { LedgerAction } from "@/components/ledger-action";
-import { TransactionEditor } from "@/components/transaction-editor";
+import { AccountCard } from "@/components/account-card";
+import { ToolButton } from "@/components/month-selector";
+import { useLedgerResource } from "@/hooks/use-dashboard";
 import { usePalette } from "@/hooks/use-palette";
-import { formatExactINR, formatINR } from "@/lib/currency";
-import { filterEntries, validDate, type LedgerEntry } from "@/lib/ledger-input";
-import type { Posting } from "@/lib/dashboard-feed";
-import { useLedgerNotice } from "@/components/ledger-notice";
-import { deleteEntry, onTransactionChange, readLedger } from "@/lib/transactions";
-import { useFocusEffect } from "expo-router";
-import { summarize, localDay } from "@/lib/dashboard";
+import { currentLedgerMonth, loadAccounts } from "@/lib/accounts";
+import { formatExactINR } from "@/lib/currency";
+import { font, layout } from "@/theme/tokens";
 
 export default function Accounts() {
-  const colors = usePalette();
-  const [ledger, setLedger] = useState<Awaited<ReturnType<typeof readLedger>>>();
-  const show = useLedgerNotice();
-  const [editing, setEditing] = useState<Posting | null>(null);
-  const [filters, setFilters] = useState(false);
-  const [remove, setRemove] = useState<LedgerEntry | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [text, setText] = useState("");
-  const [category, setCategory] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [limit, setLimit] = useState(30);
-  const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastSync, setLastSync] = useState<Date>();
-  const active = useRef<AbortController | null>(null);
-  const load = useCallback(() => {
-    active.current?.abort();
-    const request = new AbortController();
-    active.current = request;
-    setRefreshing(true);
-    setError("");
-    readLedger(request.signal).then(result => {
-      if (!request.signal.aborted) {
-        setLedger(result);
-        setLastSync(new Date());
-        setError("");
-      }
-    }).catch((cause: unknown) => {
-      if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load transactions.");
-    }).finally(() => { if (!request.signal.aborted) setRefreshing(false); });
-  }, []);
-  useFocusEffect(useCallback(() => {
-    load();
-    const unsubscribe = onTransactionChange(load);
-    return () => { unsubscribe(); active.current?.abort(); };
-  }, [load]));
-
-  function reload() {
-    setError("");
-    setLedger(undefined);
-    load();
-  }
-
-  async function confirmDelete() {
-    if (!ledger || !remove || deleting) return;
-    setDeleting(true);
-    setError("");
-    try {
-      await deleteEntry(ledger.owner, remove.id);
-      setRemove(null);
-      show("Entry deleted.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not delete this transaction.");
-    } finally {
-      setDeleting(false);
-    }
-  }
-  const invalidRange = (from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to);
-  const rows = ledger && !invalidRange ? filterEntries(ledger.entries, text, category, from, to) : [];
-  const ink = { color: colors.ink };
-  const today = localDay(new Date());
-  const balance = useMemo(() => {
-    if (!ledger) return;
-    try { return { value: formatINR(summarize(ledger.entries, today).balance) }; }
-    catch (cause) { return { error: cause instanceof Error ? cause.message : "Cannot calculate the ledger balance." }; }
-  }, [ledger, today]);
-  return (
-    <Screen title="Accounts" header="accounts">
-      {error ? <Text accessibilityRole="alert" style={ink}>{error}</Text> : null}
-      {error && ledger && !remove && !editing ? <LedgerAction label="Retry refresh" onPress={load} /> : null}
-      {!ledger ? (error ? <LedgerAction label="Retry" onPress={reload} /> :
-        <ActivityIndicator accessibilityLabel="Loading ledger" color={colors.accent} />) :
-        editing ? <TransactionEditor owner={ledger.owner} categories={ledger.categories} posting={editing} accounts={ledger.accounts}
-          onCategory={item => setLedger(current => current && { ...current, categories: [...current.categories, item] })}
-          onSaved={() => { setEditing(null); show("Changes saved."); }} onCancel={() => setEditing(null)} /> :
-        remove ? <Panel title="Delete transaction?">
-          <Text style={ink}>{remove.note || remove.category.name} · {formatINR(remove.amount_paise)} · {remove.occurred_on}</Text>
-          <Text style={{ color: colors.muted }}>This cannot be undone.</Text>
-          <LedgerAction label={deleting ? "Deleting..." : "Confirm delete"} disabled={deleting} onPress={confirmDelete} />
-          <LedgerAction label="Keep transaction" disabled={deleting} onPress={() => { setRemove(null); setError(""); }} />
-        </Panel> : <>
-          <Panel title="Cloud accounts">
-            <Text accessibilityLiveRegion="polite" style={{ color: colors.secondary }}>{refreshing ? "Refreshing from Supabase..." :
-              `${error ? "Refresh failed. Showing data from" : "Last refreshed"} ${lastSync?.toLocaleTimeString()}`}</Text>
-            {ledger.accounts.map(account => <View key={account.id} className="gap-1 border-t pt-3" style={{ borderColor: colors.line }}>
-              <Text className="font-semibold" style={ink}>{account.name}{account.archived ? " (archived)" : ""}</Text>
-              <Text style={{ color: colors.secondary }}>{account.account_type} · {account.balance === undefined ? "No balance at this time" : formatExactINR(account.balance)}</Text>
-            </View>)}
-            {!ledger.accounts.length && <Text style={{ color: colors.secondary }}>No accounts saved to this ledger yet.</Text>}
-            <LedgerAction label="Refresh cloud data" disabled={refreshing} onPress={load} />
-          </Panel>
-          <Panel title="Personal ledger">
-            {balance?.error ? <Text accessibilityRole="alert" style={ink}>{balance.error}</Text> :
-              <Text className="text-2xl font-bold" style={ink}>{balance?.value}</Text>}
-            <Text style={{ color: colors.secondary }}>Recorded income less expenses through today. Not a linked bank balance.</Text>
-          </Panel>
-          <LedgerAction label={filters ? "Hide filters" : "Search and filter"} selected={filters} onPress={() => setFilters(!filters)} />
-          {filters && <Panel title="Find transactions">
-            <Field label="Search" placeholder="Description, category or type" value={text} onChangeText={setText} />
-            <View className="flex-row flex-wrap gap-2">
-              <LedgerAction label="All categories" selected={!category} onPress={() => setCategory("")} />
-              {ledger.categories.map(item => <LedgerAction key={item.id} label={item.name} selected={category === item.id}
-                onPress={() => setCategory(item.id)} />)}
-            </View>
-            <Field label="From date" placeholder="YYYY-MM-DD" maxLength={10} value={from} onChangeText={setFrom} />
-            <Field label="To date" placeholder="YYYY-MM-DD" maxLength={10} value={to} onChangeText={setTo} />
-            {invalidRange ? <Text accessibilityRole="alert" style={ink}>Use valid YYYY-MM-DD dates, earliest first.</Text> : null}
-            <LedgerAction label="Clear filters" onPress={() => { setText(""); setCategory(""); setFrom(""); setTo(""); setLimit(30); }} />
-          </Panel>}
-          {!invalidRange && <Panel title={`Transactions (${rows.length})`}>
-            {!rows.length && <Text style={{ color: colors.muted }}>{ledger.entries.length ? "No transactions match these filters." : "No transactions yet. Tap the plus button to add your first entry."}</Text>}
-            {rows.slice(0, limit).map(row => <View key={row.id} className="gap-2 border-t pt-4" style={{ borderColor: colors.line }}>
-              <Text className="text-xl font-bold" style={{ color: row.kind === "income" ? colors.incomeText : colors.expenseText }}>
-                {row.kind === "income" ? "+" : "-"}{formatINR(row.amount_paise)}
-              </Text>
-              <Text className="font-semibold" style={ink}>{row.note || row.category.name}</Text>
-              <Text style={{ color: colors.muted }}>{row.category.name} · {row.kind} · {row.occurred_on}</Text>
-              <View className="flex-row flex-wrap gap-2">
-                <LedgerAction label="Edit" onPress={() => setEditing(row)} />
-                <LedgerAction label="Delete" onPress={() => setRemove(row)} />
-              </View>
-            </View>)}
-            {rows.length > limit && <LedgerAction label="Show more" onPress={() => setLimit(n => n + 30)} />}
-          </Panel>}
-        </>}
-    </Screen>
-  );
+  const c = usePalette();
+  const [archived,setArchived] = useState(false);
+  const load = useCallback((signal: AbortSignal) => loadAccounts(currentLedgerMonth(),signal),[]);
+  const { data, error, refresh, refreshing } = useLedgerResource(load);
+  const active = data?.cards.filter(item=>!item.archived) ?? [];
+  const hidden = data?.cards.filter(item=>item.archived) ?? [];
+  return <Screen title="Accounts" header="accounts" renderList={(heading,inset) =>
+    <FlatList data={archived ? [...active,...hidden] : active} keyExtractor={item=>item.id} ListHeaderComponent={heading}
+      style={{flex:1}} contentContainerStyle={{width:"100%",alignSelf:"center",maxWidth:layout.maxWidth+2*inset,padding:inset,gap:12}}
+      ItemSeparatorComponent={()=><View style={{height:10}}/>}
+      refreshControl={<RefreshControl refreshing={!!data && refreshing} onRefresh={refresh} tintColor={c.ink} colors={[c.ink]}/>}
+      renderItem={({item})=><AccountCard account={item} monthly open={()=>router.push({pathname:"/account/[id]",params:{id:item.id}})}/>}
+    />}>
+    {data && <View style={{backgroundColor:c.surface,borderColor:c.line,borderWidth:1,borderRadius:layout.cardRadius,padding:layout.inset,gap:5}}>
+      <Text style={{color:c.secondary}}>Current balance · Active accounts</Text>
+      <Text style={{color:c.ink,fontFamily:font.display,fontSize:32}}>{formatExactINR(data.total)}</Text>
+      <Text style={{color:c.secondary}}>{active.length} {active.length===1?"account":"accounts"}</Text>
+    </View>}
+    <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:8}}>
+      <LedgerAction label="+ New account" onPress={()=>router.push("/new-account")}/>
+      {!!hidden.length && <LedgerAction label={archived?"Hide archived":`Show archived (${hidden.length})`} selected={archived} onPress={()=>setArchived(!archived)}/>}
+      <ToolButton label="Refresh accounts" icon="refresh" press={refresh}/>
+    </View>
+    {error ? <Text accessibilityRole="alert" style={{color:c.expenseText}}>
+      {data ? "Refresh failed. Showing previously loaded accounts. " : "Could not load accounts. "}{error}
+    </Text> : !data ? <View accessible accessibilityLabel="Loading accounts" accessibilityState={{busy:true}} style={{gap:12}}>
+      {[100,140].map(height=><View key={height} style={{height,borderRadius:layout.cardRadius,backgroundColor:c.tint}}/>)}
+    </View> : !active.length && !(archived && hidden.length) ? <Text style={{color:c.secondary}}>
+      {hidden.length ? "No active accounts. Show archived accounts to view or restore them." : "Create your first account to start tracking its balance."}
+    </Text> : null}
+  </Screen>;
 }

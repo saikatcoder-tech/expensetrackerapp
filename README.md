@@ -36,19 +36,38 @@ Tap the center **+** on Dashboard or Accounts and choose **Expense**, **Income**
 last eligible account for this user on this device. Date/time and optional description
 can be expanded as needed. If needed, create a zero-opening-balance account from its
 picker. Transfers require two different active accounts and support an optional title
-and description. Save or cancel to return to the originating tab. Open **Accounts** to search, edit or delete
-entries in your personal ledger; these are not bank-linked balances. Amounts are
-entered in rupees with up to two decimal places and stored as integer paise.
-Select a category or add one in the editor. Search by description, category
-or type, and combine that search with a category and inclusive date range.
-Use the same start and end date to see one day. Deletion requires confirmation.
-Dashboard reloads automatically when you return after a change. Both primary
+and description. Save or cancel to return to the originating tab. Amounts are entered
+in rupees with up to two decimal places and stored as integer paise. Select a
+category or add one in the editor. Both primary
 screens have a floating sparkle button for the AI assistant.
 
 **Phase 6 rollout:** Review [the additive transfer details migration](./supabase/migrations/20261206010000_transfer_details.sql).
 Preview with `npx supabase db push --linked --dry-run` and apply the reviewed migration
 before opening the updated dashboard against a linked database. Existing transfer rows
 are unchanged. The database test exercises transfer metadata, duplicate IDs and balance changes.
+
+### Accounts
+
+Accounts shows the live ledger balance across active accounts and the current India
+calendar month's income and expenses per account. These are not bank-linked balances.
+Create a bank account, cash wallet, digital wallet, credit account or named custom
+type. Set a signed opening balance, opening date, icon and card colour. Tap any
+account to browse its history by month and open individual entries to edit or delete.
+Picking a month changes the activity and cash flow, not the current balance.
+Transfers appear on both relevant histories (outgoing and incoming) but do not count
+as income or expenses.
+
+Archive an account to remove it from new-entry pickers and combined balances while
+keeping its history. Use **Show archived** to access or restore it. Deletion
+requires confirmation and the database blocks it if a transaction or transfer
+still references the account. The system **Unassigned** account stays available for
+legacy entries. An opening balance correction affects current and historical balances;
+it does not rewrite transactions.
+
+**Phase 7 rollout:** Review [the additive account details migration](./supabase/migrations/20261206020000_account_details.sql).
+Preview with `npx supabase db push --linked --dry-run`. Apply the reviewed migrations
+before using the updated Accounts screen. The migration adds the optional custom
+type label and prevents deletion of the system account; it does not change existing rows.
 
 ### Planning
 
@@ -102,11 +121,10 @@ in Expo Go without a custom redirect URL. Email delivery and expiry are controll
 by your Supabase Auth/SMTP configuration.
 
 **Restore on another phone:** Use the same Supabase project, sign in with the same
-identity, then open Accounts and **Refresh cloud data**. Accounts requires the
-reviewed Phase 3 migration; it reads account records and exact server balances.
+identity, then open Accounts and use the refresh button. Accounts reads account
+records and exact server balances using the reviewed ledger and account migrations.
 Transactions, categories, monthly budgets and goals are fetched from Supabase on
-their respective screens. The Accounts timestamp represents the last successful
-read, not a background backup. Writes require a connection; an unsaved form is
+their respective screens. Writes require a connection; an unsaved form is
 not a backup. Signing out or reinstalling does not delete financial records.
 
 ### Database migration (review before applying)

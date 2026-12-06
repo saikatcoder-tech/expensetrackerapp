@@ -16,4 +16,11 @@ export const palettes = {
   },
 };
 export const layout = { small: 8, gap: 16, inset: 20, cardRadius: 18, controlRadius: 12, touch: 48, maxWidth: 640 };
+export const accountColours = [
+  { name:"Blue", colour:"#5279E8", light:"#E8EEFD", dark:"#222D46" },
+  { name:"Mint", colour:"#16A879", light:"#DDF4EB", dark:"#16362D" },
+  { name:"Lavender", colour:"#9474E8", light:"#EEE9FD", dark:"#322944" },
+  { name:"Rose", colour:"#E35D6A", light:"#FCE8EC", dark:"#3C242C" },
+  { name:"Sand", colour:"#C08945", light:"#F6EDDE", dark:"#383026" },
+];
 export const font = { regular: "Inter_400Regular", strong: "Inter_600SemiBold", display: "Inter_700Bold" };

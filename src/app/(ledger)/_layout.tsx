@@ -10,6 +10,7 @@ export default function LedgerLayout() {
   return <LedgerNoticeProvider><Stack screenOptions={{ headerShown: false, animation: reducedMotion ? "none" : "fade", contentStyle: { backgroundColor: colors.page } }}>
     <Stack.Screen name="(tabs)" />
     <Stack.Screen name="add-transaction" options={{ presentation: "modal", animation: reducedMotion ? "none" : "slide_from_bottom" }} />
+    <Stack.Screen name="new-account" options={{ presentation: "modal", animation: reducedMotion ? "none" : "slide_from_bottom" }} />
     <Stack.Screen name="menu" options={{ presentation: "modal" }} />
   </Stack></LedgerNoticeProvider>;
 }

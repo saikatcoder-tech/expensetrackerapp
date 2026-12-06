@@ -52,6 +52,28 @@ test("migrate an existing ledger and exercise it as two authenticated owners", a
   for (const file of files.filter(f => f > migration)) await db.exec(await readFile(new URL(file,migrations),"utf8"));
   await user(a);
   assert.deepEqual(await one("select title,note from account_transfers where id=$1",[move]),{title:null,note:null});
+  assert.equal((await one("select custom_type from financial_accounts where id=$1",[bank])).custom_type,null);
+  await assert.rejects(q("delete from financial_accounts where id=$1",[bank]),{code:"23503"});
+  const reserve = await id(`insert into financial_accounts(name,account_type,custom_type,opening_balance_paise,opened_on)
+    values('Reserve','other','Gift card',-125,'2024-01-01')`);
+  assert.equal(await balance(reserve),"-125");
+  await q("update financial_accounts set custom_type='Prepaid card' where id=$1",[reserve]);
+  assert.equal((await one("select custom_type from financial_accounts where id=$1",[reserve])).custom_type,"Prepaid card");
+  await assert.rejects(q("update financial_accounts set account_type='bank' where id=$1",[reserve]),{code:"23514"});
+  const transferOnly = await account("Transfer only",0);
+  const linked = await id(`insert into account_transfers(source_account_id,destination_account_id,amount_paise,transferred_at)
+    values($1,$2,50,$3)`,[bank,transferOnly,at]);
+  await assert.rejects(q("delete from financial_accounts where id=$1",[transferOnly]),{code:"23503"});
+  const activeTotal = async () => (await one(`select sum(b.balance_paise::numeric)::text as total from account_balances_at($1) b
+    join financial_accounts a on a.id=b.account_id where not a.archived`,[at])).total;
+  await q("update financial_accounts set archived=true where id=$1",[transferOnly]);
+  assert.equal(await balance(transferOnly),"50");
+  assert.equal(await activeTotal(),"22570");
+  assert.equal((await one("select id from account_transfers where id=$1",[linked])).id,linked);
+  await q("update financial_accounts set archived=false where id=$1",[transferOnly]);
+  assert.equal(await activeTotal(),"22620");
+  await q("delete from account_transfers where id=$1",[linked]);
+  assert.equal((await q("delete from financial_accounts where id in ($1,$2) returning id",[transferOnly,reserve])).rows.length,2);
   const beforeMove = (await q("select account_id,balance_paise from account_balances_at($1)",["2024-02-02T09:59:59+05:30"])).rows;
   assert.equal(beforeMove.find(row => row.account_id === bank).balance_paise,"22345");
   assert.equal(beforeMove.find(row => row.account_id === cash).balance_paise,"275");
@@ -67,6 +89,8 @@ test("migrate an existing ledger and exercise it as two authenticated owners", a
   assert.deepEqual([await balance(bank),await balance(cash)],["21345","1275"]);
   assert.deepEqual(await summary(at),{total_balance_paise:"22745",month_income_paise:"12345",month_expense_paise:"225"});
   await q("delete from account_transfers where id=$1",[move]);
+  await assert.rejects(q("delete from financial_accounts where id=$1",[cash]),{code:"23503"});
+  assert.equal((await q("delete from financial_accounts where account_type='unassigned' returning id")).rows.length,0);
   assert.deepEqual([await balance(bank),await balance(cash)],["22345","275"]);
   await q("update transactions set account_id=$1,amount_paise=500,kind='income' where id=$2",[bank,expense]);
   assert.equal((await one("select updated_at>created_at as changed from transactions where id=$1",[expense])).changed,true);
