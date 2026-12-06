@@ -80,6 +80,40 @@ by RLS. Signing out ends the session on this device.
 
 ### Database migration (review before applying)
 
+**Phase 3 (backend only):** Review the [financial ledger migration](./supabase/migrations/20261206000000_financial_ledger.sql)
+before running any linked-project push. No new account, transfer or history UI is needed to keep using the existing app.
+
+- Existing IDs, amounts, dates, notes, categories, limits and savings totals are retained. Legacy entries get an owner-specific
+  **Unassigned** account (zero opening balance, not a real bank account), a title from the note or category, and a local time of midnight.
+  Midnight is a convention, not a recovered timestamp. The original creation timestamp is kept. Old clients can omit the new fields.
+- Accounts have an effective opening date, exact signed opening balance, type, colour, icon and archive flag.
+  Archived accounts remain in history and totals; new postings cannot use them. Opening dates are fixed after creation.
+  Correcting an opening balance restates history from that date. No overdraft rule is assumed.
+- Transactions use `title`, `kind`, `amount_paise`, `category_id`, optional `note`, `account_id`, `occurred_on`,
+  `occurred_time`, `created_at` and `updated_at`. The ledger calendar is **Asia/Kolkata**. Categories default to `both`
+  for legacy compatibility, or can be `income`/`expense`; the database rejects incompatible entries and reclassifications.
+- A transfer is **one row**, never two client requests. Its two opposite balance movements are computed in the same query.
+  It is not income or spending. There is no mutable account balance for retries, edits or deletes to accidentally increment twice.
+  For retryable creates, reuse the same client-generated row UUID; a new UUID means a distinct posting.
+- Call `financial_summary()` for current total balance and month-to-date income/expenses, or pass `as_of` (an ISO timestamp
+  with offset) for the historical balance and month-to-that-instant flows. `account_balances_at(as_of)` gives the per-account
+  breakdown. The cutoff is inclusive. Opening balances and transfers are excluded from both monthly flows.
+  Historical figures describe the **currently corrected ledger**, not an audit log of how it looked before edits.
+  Aggregates return **decimal strings of integer paise** to avoid JSON rounding. Keep them as strings or use `BigInt`.
+- Contributions adjust `savings_goals.saved_paise` transactionally; existing manually saved amounts are preserved, and a manual
+  edit cannot lower the total below its tracked contributions. Goal progress is earmarked money, not another debit or asset.
+- Preferences and AI conversations/messages are owner-scoped. History inserts require `save_ai_history=true`.
+  Disabling history stops new inserts; it does not erase existing conversations. No chat is automatically recorded or sent anywhere
+  by this migration. The current assistant and device-local appearance preference are unchanged. The existing dashboard still
+  displays its legacy **net income less expenses** metric until the client adopts the account-aware RPC.
+
+**Review and rollout:** Run `npm run test:database` for an isolated, in-memory PostgreSQL test with a pre-migration ledger and two
+dummy owners. Inspect a staging restore first. On the intended project, use `npx supabase migration list --linked` and
+`npx supabase db push --linked --dry-run` to review **every** pending migration. Back up and schedule a quiet window:
+the backfill locks transaction/category writes and updates every existing transaction. Only after explicit approval, apply the
+reviewed pending migrations. No reset, table deletion or historical row deletion is part of this migration.
+Compare transaction counts, original paise totals and saved goal totals before and after deployment.
+
 Review the [initial migration](./supabase/migrations/20261205000000_expense_tracker.sql).
 It creates optional profiles, user-defined categories, income/expense transactions,
 one overall budget per calendar month, and savings goals. All amounts are in INR
