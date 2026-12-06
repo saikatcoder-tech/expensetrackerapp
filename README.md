@@ -1,56 +1,143 @@
-# Welcome to your Expo app 👋
+# Pocket Ledger
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An Android-first personal expense tracker built with Expo SDK 58, React Native,
+TypeScript, Expo Router, NativeWind, and Supabase. It tracks transactions,
+monthly budgets and savings goals, with an optional financial assistant.
 
-## Get started
+Use the appearance icon beside any screen title to choose **System**, **Light**,
+or **Dark**. System follows the device; an explicit choice stays on this device
+across restarts and sign-outs. Inter and the interface icons are bundled locally.
 
-1. Install dependencies
+## Run on Android with Expo Go
 
-   ```bash
-   npm install
-   ```
+1. Install Node.js 22.13+ (22.x) and run `npm ci` in this folder.
+2. Install [Expo Go for Android matching SDK 58](https://expo.dev/go?sdkVersion=58&platform=android&device=true).
+3. Connect the phone and computer to the same Wi-Fi. Run `npm start -- --go`
+   and scan the terminal QR code from Expo Go. For an emulator, start the
+   Android virtual device first and press `a` in the Expo terminal.
+4. Configure Supabase as described below. Register with an email address you
+   control. If email confirmation is enabled, open the email link in your
+   browser, then return to the app and sign in. Without confirmation, a
+   successful registration opens the ledger immediately.
+5. Close and reopen the app: it should restore the signed-in ledger without
+   another password prompt. Sign out from Overview, then use Android Back:
+   neither Overview nor Activity should be accessible until you sign in again.
 
-2. Start the app
+Overview reads the signed-in user's Supabase ledger on focus and on manual
+refresh. Balance is income minus expenses through today; cash flow, budget
+usage and the spending chart use the device's current calendar month through
+today. Savings is the sum of saved amounts across goals, not monthly surplus.
+The five most recent entries include earlier months. No new migration or sample
+data is needed.
 
-   ```bash
-   npx expo start
-   ```
+Open **Activity** to add, edit or delete income and expenses. Amounts are
+entered in rupees with up to two decimal places and stored as integer paise.
+Select a category or add one in the editor. Search by description, category
+or type, and combine that search with a category and inclusive date range.
+Use the same start and end date to see one day. Deletion requires confirmation.
+Overview reloads automatically when you return after a change.
 
-In the output, you'll find options to open the app in a
+### Planning
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Review the [category limits migration](./supabase/migrations/20261205010000_category_limits.sql)
+before enabling Planning on a linked project. Run `npx supabase db push --remote --dry-run`,
+check the project and pending migration, then `npx supabase db push --remote` when
+approved. The migration adds one owner-protected category limit per calendar month;
+it does not modify existing budgets, goals or transactions.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+In **Planning**, select a month to set, edit or remove its overall budget and
+individual category limits. Expenses alone count towards limits. In-app warnings
+begin at 80%, distinguish a reached limit from an exceeded one, and never block
+transactions. Filter the comparison chart by category and tap either month's bar
+for its total. Current-month totals run through today; past months are complete.
+Savings goals span months: set a target, optional deadline and the total already
+saved. Updating progress does not create a transaction or change your balance.
 
-## Get a fresh project
+## Project layout
 
-When you're ready, run:
+- `src/app`: Overview, Activity, and their shared bottom-tab layout.
+- `src/components`: Reusable screen frame and note card.
+- `src/hooks`: Shared system-theme palette.
+- `src/lib`: Indian-number currency formatting (amounts in integer paise)
+  and the Supabase client factory.
+- `global.css`, `tailwind.config.js`: NativeWind utilities and source discovery.
 
-```bash
-npm run reset-project
+## Supabase Auth
+
+Copy `.env.example` to `.env.local` and set your project URL and **publishable**
+key. Expo public variables are bundled into the app; never put a secret or
+service-role key here. Restart Expo after changing the environment.
+Enable the Email provider and allow new signups in Supabase Authentication.
+If confirmation is enabled, configure the project's Site URL to a reachable
+confirmation landing page. No in-app email callback is required: after email
+verification the user signs in manually. Both environment variables are
+required. Android sessions persist in AsyncStorage and refresh in the foreground.
+The ledger is protected by Expo Router; database access is separately protected
+by RLS. Signing out ends the session on this device.
+
+### Database migration (review before applying)
+
+Review the [initial migration](./supabase/migrations/20261205000000_expense_tracker.sql).
+It creates optional profiles, user-defined categories, income/expense transactions,
+one overall budget per calendar month, and savings goals. All amounts are in INR
+paise. Categories in use cannot be deleted until their transactions are
+reassigned or removed. Deleting an Auth user removes their tracker records.
+
+The publishable key alone grants no access to these tables. Once signed in, the
+user's JWT supplies the owner ID for inserts and RLS restricts reads and writes
+to that same ID. Backend service-role credentials bypass RLS and must stay off
+the device. No profile trigger or sample data is required.
+
+App startup never applies migrations. After review and approval, link the
+Supabase CLI to the intended project, inspect `supabase db push --dry-run`, and
+only push if the list contains exactly the migrations you approved.
+
+## Deploy the financial assistant
+
+1. In your linked Supabase project, open **Edge Functions → Secrets**. Add
+   `GEMINI_API_KEY` there using your Gemini API key. Do not put it in Expo
+   environment variables, the mobile source, a terminal command, or chat.
+   Optionally set `GEMINI_MODEL` to a model available to your key that supports
+   structured JSON through the Gemini Interactions API (default: `gemini-4-hydrogen`).
+2. Review the [assistant quota migration](./supabase/migrations/20261205020000_assistant_quota.sql)
+   using `npx supabase db push --remote --dry-run`. Apply the approved migration
+   **before** `npx supabase functions deploy financial-assistant`. It limits each
+   signed-in user to 30 validated requests per UTC clock hour across devices.
+   Keep JWT verification enabled. No service-role key is required.
+   The function also validates the caller with Supabase Auth and performs reads
+   with their JWT and the project's built-in `SUPABASE_ANON_KEY`.
+3. Sign in, open **Assistant**, choose a month, then try **Month in review**,
+   **Analyze expenses**, **Saving ideas**, or ask about a category by name.
+   For a draft try “Spent INR 240 on lunch yesterday.” Review the amount,
+   date, description and category; **Confirm and save transaction** is the
+   only action that inserts the draft. A new category must be added explicitly.
+   Activity's expense editor also offers **Suggest category with AI**.
+
+The function does not query transaction notes, persist chats, or write ledger
+records. It calculates figures locally and inserts them into replies. Only
+allowlisted topic words, task mode and broad cash-flow direction go to Gemini;
+raw messages, exact amounts, dates, custom category names and user IDs do not.
+Chat keeps the latest ten turns in memory and uses the previous question as
+follow-up context. Set Gemini project quotas/billing alerts before public rollout.
+
+If the app shows the older generic Gemini error, redeploy `financial-assistant`
+and retry. The updated response shows Google's HTTP status, not just the Edge
+gateway status. Check the Gemini key in **Edge Functions → Secrets** for a
+rejected key, Google project permissions for 403, the configured model for 404,
+and Google quota for 429. A 5xx from Google can be transient. Do not change
+Expo keys, database policies or JWT verification to troubleshoot a Gemini error.
+For a 502 without an upstream HTTP code, use **Edge Functions → financial-assistant
+→ Logs** and look for `assistant_failure` at the time of your retry. This event
+contains the failed stage and elapsed time, not prompts, tokens, or ledger data.
+`gemini_timeout` marks the function's 60-second upstream deadline (504).
+
+## Local checks
+
+```sh
+npm run typecheck
+npm run lint
+npx expo export --platform android
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Exporting checks Metro and the Android bundle; it does not replace launching
+that bundle in Expo Go on a phone or emulator.
