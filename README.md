@@ -133,6 +133,26 @@ and sign out on shared browsers.
 The ledger is protected by Expo Router; database access is separately protected
 by RLS. Signing out ends the session on this device.
 
+### Supabase in EAS cloud builds
+
+Expo Go reads `.env.local` from your computer. This file is gitignored and
+is not uploaded to EAS. In your [Expo project dashboard](https://expo.dev),
+open **Project settings → Environment variables** and add these two variables
+as plain text in the environment matching your build profile (`preview`,
+`production`, or `development`):
+
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+Use the same values as `.env.local` if the build should connect to the same
+Supabase project. Only use a publishable key, never a secret or service-role
+key. The cloud build stops early if either variable is missing. To generate
+a new Android APK, run `npx eas-cli@latest build --platform android --profile preview`
+and install the new APK. Changing the variables does not fix an already
+installed build.
+
+### Account recovery and restoring access
+
 **One-time password recovery setup:** In Supabase **Authentication → Email Templates
 → Reset Password**, include `{{ .Token }}` in the email body (for example,
 `Your Pocket Ledger recovery code is {{ .Token }}.`). Use the code instead of

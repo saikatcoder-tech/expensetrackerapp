@@ -46,7 +46,9 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "eas-build-pre-install": "node scripts/check-eas-supabase-env.cjs",
     "test:database": "node --test tests/phase3-database.test.mjs",
+    "build:apk": "npx --yes --registry=https://registry.npmjs.org/ eas-cli@28.2.0 build --platform android --profile preview",
     "start": "expo start",
     "typecheck": "tsc --noEmit",
     "android": "expo start --android",
@@ -54,5 +56,9 @@
     "web": "expo start --web",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
+  "optionalDependencies": {
+    "lightningcss-linux-x64-gnu": "^1.27.0"
+  }
 }

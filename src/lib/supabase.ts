@@ -8,7 +8,7 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 function publicConfig() {
   if (!url || !key) {
-    throw new Error("Set the Supabase URL and publishable key in .env.local first.");
+    throw new Error("Supabase is not configured. Set the project URL and publishable key before bundling the app.");
   }
   return { url, key };
 }
